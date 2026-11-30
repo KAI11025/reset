@@ -448,9 +448,13 @@ body.snow::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:
 <div id="toasts"></div>
 <div id="modal"><div class="card" id="mcard"></div></div>
 <script>
+// 五邊形：每項能力每天大約都 +1（任務多的屬性每個任務給得少）
+const SW={STR:1,VIT:1,INT:.5,SPI:.25,DIS:.33};
+const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/100)};
 
 
-const VER='v64・11/28 23:59';
+
+const VER='v65・11/30 14:30';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -491,10 +495,12 @@ const QUESTS=[
  {id:'esp',name:'西文',stat:'INT',xp:20,slot:'pm',hint:'上課、背單字、跟室友講都算',lv:['5 分鐘','15 分鐘','30 分鐘'],amt:[5,15,30],unit:'分鐘'},
  {id:'study',name:'讀書（課業）',stat:'INT',xp:25,slot:'pm',lv:['10 分鐘','45 分鐘','90 分鐘'],amt:[10,45,90],unit:'分鐘'},
  {id:'train',name:'身體修練',stat:'STR',xp:30,slot:'night',hint:'道館、跑步、游泳、重訓都算',lv:['15 點','40 點','80 點'],amt:[15,40,80],unit:'點',old:{until:'2026-11-21',days:[1,2,3,4,5],shift:'off'}},
- {id:'screen',name:'螢幕時間',stat:'DIS',xp:20,slot:'night',type:'screen',goal:180},
+ {id:'nosmoke',name:'今天沒抽菸',stat:'DIS',xp:30,slot:'night',always:true,old:{until:'2026-11-30',days:[]},hint:'想抽的時候先撐 5 分鐘：喝水、深呼吸、走一走。衝動通常 3～5 分鐘就會退。',unit:'天'},
+ {id:'screen',name:'娛樂螢幕時間',stat:'DIS',xp:20,slot:'night',type:'screen',goal:120},
  {id:'nophone',name:'睡前 30 分鐘不滑手機',stat:'DIS',xp:20,slot:'night',hint:'手機放房間外充電',unit:'天'},
- {id:'sleep_off',name:'00:30 前上床',stat:'VIT',xp:30,slot:'night',shift:'off',group:'sleep',gname:'準時上床',unit:'天'},
- {id:'sleep_on',name:'下班後 1 小時內上床',stat:'VIT',xp:30,slot:'night',shift:'on',group:'sleep',gname:'準時上床',unit:'天'},
+ {id:'sleep_off',name:'00:30 前上床',stat:'VIT',xp:30,slot:'night',days:[],old:{until:'2026-11-30',shift:'off'},group:'sleep',gname:'準時上床',unit:'天'},
+ {id:'sleep_on',name:'下班後 1 小時內上床',stat:'VIT',xp:30,slot:'night',days:[],old:{until:'2026-11-30',shift:'on'},group:'sleep',gname:'準時上床',unit:'天'},
+ {id:'sleep',name:'到家 1 小時內上床',stat:'VIT',xp:30,slot:'night',old:{until:'2026-11-30',days:[]},hint:'不管幾點到家（下班、載人），到家後 1 小時內關燈躺平',unit:'天'},
  {id:'review',name:'睡前復盤',stat:'SPI',xp:15,slot:'night',hint:'今天 3 件順利的事＋為什麼；明天改一件事',lv:['寫 1 行','寫 3 件好事','3 件好事＋明天改進'],unit:'篇'},
  {id:'goodtime',name:'美好時光日誌',stat:'SPI',xp:25,slot:'night',days:[1,4],old:{until:'2026-11-23',days:[]},hint:'回想這 2～3 天做過的事，挑 3～5 件記：\n投入度 0–10＋能量 0–10（5 是中間）＋一句為什麼',lv:['記 1 件','記 3 件','記 5 件＋找規律'],unit:'篇'},
  {id:'weekly',name:'每週回顧',stat:'SPI',xp:40,slot:'night',days:[1],hint:'上週最大的進步／最卡的地方／這週只改一件事',unit:'次'}];
@@ -517,7 +523,7 @@ const BOSS=[
  {n:'蛇髮魔女',t:'與她對視之人，皆化為石像',c:'#84cc16',e:'#d9f99d',ic:'medusa-head'},
  {n:'血族伯爵',t:'千年古堡裡的不死貴族',c:'#e11d48',e:'#fda4af',ic:'vampire-dracula'}];
 const BOSS_PRE=['','強化','精英','狂暴','魔王級','傳說','神話'];
-const TH={STR:[6,20,45,80],VIT:[8,25,55,100],INT:[8,25,55,100],SPI:[15,45,100,180],DIS:[12,40,90,160]};
+const TH={STR:[8,25,55,100],VIT:[8,25,55,100],INT:[8,25,55,100],SPI:[8,25,55,100],DIS:[8,25,55,100]};
 
 /* ---------- 任務說明（點任務名稱看） ---------- */
 const GUIDE={
@@ -540,10 +546,14 @@ const GUIDE={
   how:['做完運動，點這個任務：選項目、時間、強度','強度用講話測試：還能唱歌＝輕鬆 ×0.5、能講話不能唱歌＝中等 ×1、只能講幾個字＝高強度 ×2','一天可以記好幾筆，點數會累加，自動升級'],
   when:'迷你 15 點：散步或伸展 30 分鐘。標準 40 點：慢跑 40 分鐘、間歇 20 分鐘。精英 80 點：道館完整一堂。休息日做伸展、滾筒也算迷你，恢復也是訓練。',
   tip:'每週累積 300 點，開週常寶箱。'},
- screen:{why:'看到真實的數字才會有感覺。追蹤不是為了罵自己，是為了看趨勢有沒有在往下。',
-  how:['打開 iPhone 設定 → 螢幕使用時間 → 查看所有活動','看最上面的總時數','回來 app 輸入，低於目標就算完成，用得越少 XP 越多'],
+ screen:{why:'只算「可有可無」的時間：打電動、IG／抖音這類社群、YouTube、Netflix。查資料、傳訊息、導航、讀書不算。看到真實的數字才會有感覺，追蹤是為了看趨勢有沒有在往下。',
+  how:['iPhone 設定 → 螢幕使用時間 → 查看所有活動 → 點那一天','往下看「類別」：把「社交」＋「娛樂」＋「遊戲」加起來','YouTube、Netflix 如果被歸到別的類別，往下在 App 列表找到它們加進去','回來 app 輸入，2 小時內算完成，用得越少 XP 越多'],
   when:'每天早上 app 會問你昨天用了多久，直接填就好。',
-  tip:'想降低的話：螢幕改成灰階、關掉不重要的通知、把最常滑的 app 移出主畫面第一頁。'},
+  tip:'想降低的話：在「App 限制」幫社交、娛樂、遊戲設每天 1 小時、把最常滑的 app 移出主畫面第一頁、螢幕改成灰階。'},
+ nosmoke:{why:'菸癮最難的不是身體，是「心情不好就想抽」這個反射。每撐過一次，下次的衝動就弱一點。',
+  how:['想抽的時候先跟自己說：等 5 分鐘再決定','這 5 分鐘：喝一大杯水、用鼻子慢慢吸 4 秒吐 6 秒做 10 次、起來走一走','心情不好的時候：先寫一句「我現在因為＿＿不爽」，或傳訊息給一個人，把情緒說出來而不是抽掉','身上不帶菸、不帶打火機，跟常一起抽的朋友說你在戒'],
+  when:'每天睡前打勾，週末也要（週末不影響通關，但打勾有 XP）。',
+  tip:'不小心抽了就誠實不打勾，明天重新開始就好。想用尼古丁貼片、口香糖，或打戒菸專線 0800-636-363（免費）都可以，戒菸靠輔助不丟臉。'},
  nophone:{why:'想戒掉一個習慣，最有效的方法是讓它看不到、拿不到，比硬撐有用太多。',
   how:['睡前 30 分鐘，把手機拿到房間外面充電','改用實體鬧鐘或手錶叫你起床','空出來的時間，拿來寫復盤、伸展或看書'],
   when:'訂一個固定時間，例如 00:00 手機就離開房間。'},
@@ -553,6 +563,9 @@ const GUIDE={
  sleep_on:{why:'有班的日子晚睡沒辦法避免，目標是不要下班後又多滑兩個小時。',
   how:['下班回家先洗澡、刷牙','把手機拿去充電','1 小時內躺上床'],
   when:'有班的日子。記得在任務頁切成「有班」。'},
+ sleep:{why:'你常要上班、載女朋友，幾點睡不是你能完全決定的。能控制的是：到家之後不要又拖兩小時。',
+  how:['到家先洗澡、刷牙，不要先坐下滑手機','手機拿去充電、燈調暗','1 小時內關燈躺平，睡不著也躺著','隔天早上盡量固定時間起床，晚睡就中午補 20 分鐘就好，不要一路睡到下午'],
+  when:'每天，不管幾點到家。'},
  review:{why:'寫下今天順利的事和原因，是正向心理學裡很經典的練習，會讓你比較容易看到自己做得好的地方。再寫一件明天想改的事，就是在練成長心態。',
   how:['寫 3 件今天順利的事，小事也算','每件後面寫一句：為什麼會順利？','最後寫 1 件明天想改進的事'],
   when:'睡前，在手機拿出房間之前用備忘錄寫完。',
@@ -624,6 +637,7 @@ function load(){let d=defaults(),r=null;try{r=JSON.parse(localStorage.getItem(KE
  if(r&&r.log&&r.seen===undefined)S.seen=1;
  delete S.quests;delete S.safari;delete S.igUntil;
  S.stats=Object.assign({STR:0,VIT:0,INT:0,SPI:0,DIS:0},S.stats);if(S.stats.CHA){S.stats.SPI+=S.stats.CHA;delete S.stats.CHA}
+ if(!S.statV){for(const k in SW)S.stats[k]=Math.round((S.stats[k]||0)*SW[k]*100)/100;S.statV=2}
  delete S.rewards;delete S.buys;S.shift=S.shift||{};S.gear=S.gear||{own:[],eq:{}};S.skills=S.skills||{};S.login=S.login||{last:null,streak:0,best:0};
  if(!S.rar2){S.rar2=1;const k=[1,1.12/1.25,1.25/1.6,1.4/2.2];for(const id in S.loot||{}){const x=S.loot[id];x.v=Math.round(x.v*k[x.rar]*1000)/1000}}
  if(!S.afx2){S.afx2=1;for(const id in S.loot||{}){const x=S.loot[id];if(x.afx&&x.afx.k==='xp')x.afx={k:'mag',v:Math.round(x.afx.v*1.6*1000)/1000};if(x.afx&&x.afx.k==='gold')x.afx={k:'hp',v:x.afx.v};if(x.slot==='armor')x.v=Math.round(x.v*.75*1000)/1000}}
@@ -643,8 +657,8 @@ const activeOn=(q,d)=>{const r=q.old&&d<q.old.until?q.old:q;return!(r.days&&!r.d
 const isRest=d=>{const w=parse(d).getDay();return w===0||w===6};
 const restOK=d=>isRest(d)&&!!(S.log[d]&&(S.log[d].extra||[]).length);
 const dayOK=d=>cleared(d)||restOK(d);
-const actives=d=>isRest(d)?[]:QUESTS.filter(q=>activeOn(q,d));
-const need=d=>Math.ceil(actives(d).length*0.75);
+const actives=d=>QUESTS.filter(q=>(!isRest(d)||q.always)&&activeOn(q,d));
+const need=d=>Math.ceil(actives(d).length*(isShift(d)?0.65:0.75));
 const doneCount=d=>{const L=S.log[d];return L&&L.done?actives(d).filter(q=>L.done[q.id]).length:0};
 const cleared=d=>!isRest(d)&&doneCount(d)>=need(d);
 const sidesOf=d=>{const n=dayNum(d),C=Math.floor(SIDE.length/3),perm=shuffleSeed(SIDE.length,'side'+Math.floor(n/C)),k=((n%C)+C)%C;return[0,1,2].map(j=>perm[k*3+j])};
@@ -662,7 +676,7 @@ const eqv=slot=>{const g=eqItem(slot);return g?g.it[4]:0};
 const tierOf=slot=>{const g=eqItem(slot);return g?g.tier:0};
 const skl=id=>S.skills[id]||0;
 const critRate=()=>.15+eqv('acc')+affix('crit');
-function power(){const L=lvInfo(S.xp).lv;return L*20+Object.values(S.stats).reduce((a,b)=>a+b,0)*3+['weapon','armor','acc'].reduce((a,k)=>{const g=eqItem(k);return a+tierOf(k)*40+(g&&g.rar?g.rar*15:0)},0)+Object.values(S.skills).reduce((a,b)=>a+b*25,0)}
+function power(){const L=lvInfo(S.xp).lv;return L*20+Math.round(Object.values(S.stats).reduce((a,b)=>a+b,0)*6)+['weapon','armor','acc'].reduce((a,k)=>{const g=eqItem(k);return a+tierOf(k)*40+(g&&g.rar?g.rar*15:0)},0)+Object.values(S.skills).reduce((a,b)=>a+b*25,0)}
 
 function streakBefore(d){let n=0,x=addDays(d,-1),F=S.frzUsed||{};while(diff(TS(),x)>=0&&n<400){if(cleared(x))n++;else if(!F[x])break;x=addDays(x,-1)}return n}
 function closeDays(){const t=today();let d=S.lastClosed?addDays(S.lastClosed,1):S.start;let n=0;
@@ -707,16 +721,16 @@ function gain(xp,gold){const before=lvInfo(S.xp).lv;S.xp+=xp;S.gold+=gold;const 
   if(window.__lv){window.__lv.to=after}else{window.__lv={from:before,to:after};setTimeout(()=>qModal(()=>{const v=window.__lv;window.__lv=null;const a0=v.from,a1=v.to,ra=rankOf(a0),rb=rankOf(a1);
    return`<h2>[系統] LEVEL UP</h2><div style="text-align:center">${avatarSvg(120)}</div><div class="bigt" style="text-align:center">Lv.${a0} → <span style="color:var(--cyan)">Lv.${a1}</span></div>${rb[1]!==ra[1]?`<p style="text-align:center">階級提升：<b style="color:var(--gold)">${rb[1]} 級・${rb[2]}</b></p>`:''}<p class="muted" style="text-align:center">${newUnlocks(a0,a1)}</p>`},[['繼續','btn pri']]),250)}}}
 function newUnlocks(a,b){const u=[];for(const k in GEAR)for(const it of GEAR[k].items)if(it[2]>a&&it[2]<=b)u.push(it[1]);return u.length?'商店解鎖：'+u.join('、'):'繼續變強。'}
-const WK5=1.2;// 週末休息後，平日任務 XP／金幣 ×1.2 補回整週總量
+const WK5=1.05;// 週末休息後，平日任務 XP／金幣 ×1.2 補回整週總量
 function reward(t,key,base,stat,kind){const tx=txId();if(kind==='quest'||kind==='up')base*=WK5;let m=1+(t===today()?buffOn('x'):0)+affix('xp')+(S.pet&&S.pet.sp&&PETS[S.pet.sp].stat===stat?petBuff():0)+(S.cls&&CLASSES[S.cls]&&CLASSES[S.cls].stat===stat&&kind!=='up'?.1:0);if(kind==='quest'&&t===today()){const n=new Date(),hh=n.getHours()+n.getMinutes()/60;if(hh>=4&&hh<6.5)setEgg('dawn')}if(kind==='quest'&&skl('grit')&&streak()>=5)m+=.05*skl('grit');if(kind==='extra')m+=.2*skl('curio');if(kind==='focus')m+=.25*skl('focus');
  const crit=srand(t+key+'c')<critRate()+(t===today()?buffOn('crit'):0),xp=Math.round(base*m*(crit?2:1));
  const loot=srand(t+key+'l')<.1?Math.round((10+Math.floor(srand(t+key+'a')*31))*(1+.3*skl('luck'))):0;
  const gold=Math.round(base/2*(1+affix('gold'))*goldMul(t))+loot,dmg=Math.round(xp*(1+eqv('weapon')));
- const r={xp,gold,loot,crit,stat,dmg,kind,tx};if(crit)S.crits++;S.stats[stat]=(S.stats[stat]||0)+1;if(kind==='side')S.sideCount++;else if(kind==='quest')S.questCount++;
+ const r={xp,gold,loot,crit,stat,dmg,kind,tx};if(crit)S.crits++;r.sp=SW[stat]||.5;addSt(STATS[stat]?stat:'SPI',r.sp);if(kind==='side')S.sideCount++;else if(kind==='quest')S.questCount++;
  gain(xp,gold);r.hm=hitMinion(dmg,kind,stat);
  haptic(crit?2:1);if(crit){sfx('crit');toast(`<b>CRITICAL!</b> 經驗值 ×2　+${xp} XP`,'crit')}else{sfx('done');toast(`<b>+${xp} XP</b>　+${gold-loot} G　${STATS[stat].n} +1`)}
  if(loot)toast(`<b>寶箱掉落！</b> +${loot} G`,'crit');const li=maybeDrop(t,key,kind);if(li){r.li=li;r.lk=t+'|'+key}return r}
-function undo(r){S.xp-=r.xp;S.gold-=r.gold;const st=STATS[r.stat]?r.stat:'SPI';S.stats[st]=Math.max(0,(S.stats[st]||0)-1-(r.ups||0));
+function undo(r){S.xp-=r.xp;S.gold-=r.gold;const st=STATS[r.stat]?r.stat:'SPI';addSt(st,-(r.sp!=null?r.sp+(r.spu||0):(SW[st]||.5)*(1+(r.ups||0))));
  if(r.kind==='side')S.sideCount--;else if(r.kind==='quest')S.questCount--;if(r.crit)S.crits--;dun();if(r.hm)unHit(r.hm);else S.dun.dmg=Math.max(0,S.dun.dmg-(r.dmg||r.xp));
  if(r.li&&S.loot&&S.loot[r.li]){dropRemove(r.li);if(S.lootKeys&&r.lk)delete S.lootKeys[r.lk]}(r.li2||[]).forEach(id=>{if(S.loot&&S.loot[id])dropRemove(id)});[r.tx,...(r.tx2||[])].forEach(txRevert)}
 function streakCelebrate(){const n=streak(),t=today(),wk=weekKey(t),nx=STREAK_MS.find(x=>x>n);fxSound('win');haptic(3);
@@ -730,7 +744,7 @@ function guideHtml(G){const p=x=>esc(x).replace(/\n/g,'<br>');return(G.why?`<div
 // 彈性任務升級：累積的分鐘數或手動，把迷你→標準→精英，補差額獎勵
 function upgradeQuest(q,t,newLv,mult,cum){const L=dayLog(t),d=L.done[q.id];if(!d||d.lv==null||newLv<=d.lv)return null;
  const extra=Math.max(1,Math.round(q.xp*(ELV[newLv][1]-ELV[d.lv][1])*(mult||1)));const r=reward(t,q.id+'U'+newLv,extra,q.stat,'up');
- d.xp+=r.xp;d.gold+=r.gold;d.ups=(d.ups||0)+1;d.dmg=(d.dmg||0)+r.dmg;d.hm=hmMerge(d.hm,r.hm);if(r.tx)d.tx2=(d.tx2||[]).concat(r.tx);if(r.li){d.li2=(d.li2||[]).concat(r.li)}if(r.crit)d.crit=true;const from=d.lv;d.lv=newLv;if(cum!=null)d.amt=cum;else if(q.amt)d.amt=Math.max(d.amt||0,q.amt[newLv]);
+ d.xp+=r.xp;d.gold+=r.gold;d.ups=(d.ups||0)+1;d.spu=(d.spu||0)+(r.sp||0);d.dmg=(d.dmg||0)+r.dmg;d.hm=hmMerge(d.hm,r.hm);if(r.tx)d.tx2=(d.tx2||[]).concat(r.tx);if(r.li){d.li2=(d.li2||[]).concat(r.li)}if(r.crit)d.crit=true;const from=d.lv;d.lv=newLv;if(cum!=null)d.amt=cum;else if(q.amt)d.amt=Math.max(d.amt||0,q.amt[newLv]);
  jlog('⬆️',`「${q.name}」從${ELV[from][0]}升級到${ELV[newLv][0]}`);return{r,from}}
 function openInfo(k,D){const[kind,key]=k.split(':'),L=dayLog(D);
  if(kind==='q'){const q=QUESTS.find(x=>x.id===key),G=GUIDE[key]||{why:q.hint},d=L.done[key];
@@ -764,8 +778,8 @@ function toggleSide(t,idx,ok){const L=dayLog(t),k=String(idx),sd=SIDE[idx];
 /* ---------- 螢幕時間 ---------- */
 const fmtMin=m=>`${Math.floor(m/60)}h ${pad(m%60)}m`;
 function openScreen(id,t,morning,then){const q=QUESTS.find(x=>x.id===id),L=dayLog(t),v=L.scr;
- modal(`<h2>[${morning?'早安・昨日結算':'螢幕時間'}]</h2><div class="bigt">${t===today()?'今天':t.slice(5).replace('-','/')}用了多久？</div>
- <p class="muted" style="line-height:1.6">設定 → 螢幕使用時間 → 查看所有活動，點${t===today()?'今天':'昨天那條'}，看最上面的總時數。目標 ${fmtMin(q.goal)} 以內，越少 XP 越多。</p>
+ modal(`<h2>[${morning?'早安・昨日結算':'螢幕時間'}]</h2><div class="bigt">${t===today()?'今天':t.slice(5).replace('-','/')}娛樂用了多久？</div>
+ <p class="muted" style="line-height:1.6">設定 → 螢幕使用時間 → 查看所有活動，點${t===today()?'今天':'昨天那條'}，把「社交＋娛樂＋遊戲」加起來（YouTube、Netflix 也算）。目標 ${fmtMin(q.goal)} 以內，越少 XP 越多。</p>
  <div class="row" style="white-space:nowrap"><input id="sh" style="flex:1;min-width:0" type="number" inputmode="numeric" min="0" max="24" placeholder="0" value="${v!=null?Math.floor(v/60):''}"><b>小時</b><input id="sm" style="flex:1;min-width:0" type="number" inputmode="numeric" min="0" max="59" placeholder="0" value="${v!=null?v%60:''}"><b>分</b></div>`,
  [['取消','btn',()=>then&&then()],['記錄','btn pri',()=>{if($('#sh').value||$('#sm').value)setScreen(id,t,Math.min(1440,(+$('#sh').value||0)*60+(+$('#sm').value||0)));then&&setTimeout(then,600)}]])}
 function setScreen(id,t,m){const q=QUESTS.find(x=>x.id===id),L=dayLog(t),was=cleared(t),g=q.goal;L.scr=m;
@@ -828,7 +842,7 @@ const ACH=[
  ['epic','🟣','史詩級','拿到史詩以上的裝備',()=>Object.values(S.loot||{}).some(x=>x.rar>=2)],
  ['mapdone','🏰','踏破終焉','走完 100 天主線',()=>!!egg('mapdone')],
  ['hard','😈','自找苦吃','開啟硬核模式',()=>S.hard],
- ['detox','🧘','數位排毒','螢幕時間連續 7 天達標',()=>{let n=0;for(let i=0;i<60;i++){const L=S.log[addDays(today(),-i)];if(L&&L.scr!=null&&L.scr<=180){if(++n>=7)return true}else if(i>0)return false}return false}]];
+ ['detox','🧘','數位排毒','螢幕時間連續 7 天達標',()=>{let n=0;for(let i=0;i<60;i++){const L=S.log[addDays(today(),-i)];if(L&&L.scr!=null&&L.scr<=120){if(++n>=7)return true}else if(i>0)return false}return false}]];
 function checkAch(){const nw=[];for(const a of ACH.concat(SECRET))if(!S.ach[a[0]]&&a[4]()){S.ach[a[0]]=Date.now();txAdd('ach',a[0]);const sec=SECRET.includes(a);jlog('🏆',`${sec?'隱藏':''}成就解鎖：${a[1]} ${a[2]}`);if(a[0]!=='owl')nw.push([a,sec])}
  if(!nw.length)return;setTimeout(()=>{fxSound('win');haptic(2);if(nw.length===1){const[a,sec]=nw[0];notice(a[1],`${sec?'隱藏成就':'成就解鎖'}：${a[2]}`,`${sec?'':esc(a[3])+'<br>'}獲得稱號「${TITLES[a[0]]||a[2]}」，可以到角色頁裝上。`,sec?'purple':'gold')}
   else qModal(`<button class="mx" data-m="0">×</button><div class="ntc gold"><div class="ntci">🏆</div><div class="ntct">解鎖 ${nw.length} 個成就</div></div><div class="achlist">${nw.map(([a,sec])=>`<div><span>${a[1]}</span><b>${a[2]}</b><small>${sec?'隱藏成就':esc(a[3])}・稱號「${TITLES[a[0]]||a[2]}」</small></div>`).join('')}</div>`,[['繼續','btn pri']])},700)}
@@ -1183,7 +1197,7 @@ let dTimer=null;
 function diaryInput(d,v){const p=dpage(d);p.text=v;p.upd=Date.now();clearTimeout(dTimer);
  const st=$('#dsave');if(st)st.textContent='儲存中…';
  dTimer=setTimeout(()=>{diaryWords(d,v);save();const s2=$('#dsave');if(s2)s2.textContent='✓ 已自動儲存 '+hm(Date.now());
-  if(d===today()&&S.jxp!==d&&v.trim().length>=10){S.jxp=d;S.stats.SPI=(S.stats.SPI||0)+1;gain(10,0);save();header();toast('<b>[日記]</b> 今天第一頁 +10 XP　心靈 +1')}},700)}
+  if(d===today()&&S.jxp!==d&&v.trim().length>=10){S.jxp=d;addSt('SPI',SW.SPI);gain(10,0);save();header();toast('<b>[日記]</b> 今天第一頁 +10 XP　心靈 ↑')}},700)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(dTimer);save();if(S.aiOn&&S.ghTok&&(!S.syncOk||Date.now()-S.syncOk>36e5)){S.syncT=0;aiSync().catch(()=>{})}}else if(S.seen)setTimeout(aiPull,2500)});window.addEventListener('pagehide',()=>save());
 function growTA(ta){ta.style.height='auto';ta.style.height=Math.max(180,ta.scrollHeight+2)+'px'}
 function earliestDay(){let e=S.start;for(const d in S.diary||{})if(d<e)e=d;(S.journal||[]).forEach(x=>{if(x.d<e)e=x.d});return addDays(e,-1)<e?e:e}
@@ -1301,7 +1315,7 @@ function verTap(){const now=Date.now();if(now-verT>1500)verN=0;verT=now;verN++;i
 
 /* 日記裡的咒語 */
 const WORDS=[[/放棄/,'word','[系統] 偵測到「放棄」。已自動抵銷。休息可以，別放棄。'],[/好累|累死/,null,'[系統] 累了就做迷你版，也算數。'],[/謝謝|感謝|感恩/,null,'[系統] 感謝的心，心靈 +1。']];
-function diaryWords(d,v){if(d!==today())return;S.eggSeen=S.eggSeen||{};for(const[re,k,msg]of WORDS){const key=d+re.source;if(re.test(v)&&!S.eggSeen[key]){S.eggSeen[key]=1;if(/心靈 \+1/.test(msg))S.stats.SPI++;if(k)setEgg(k);setTimeout(()=>toast(`<b>${msg}</b>`,'crit'),900);save();if(k)checkAch()}}}
+function diaryWords(d,v){if(d!==today())return;S.eggSeen=S.eggSeen||{};for(const[re,k,msg]of WORDS){const key=d+re.source;if(re.test(v)&&!S.eggSeen[key]){S.eggSeen[key]=1;if(/心靈 \+1/.test(msg))addSt('SPI',SW.SPI);if(k)setEgg(k);setTimeout(()=>toast(`<b>${msg}</b>`,'crit'),900);save();if(k)checkAch()}}}
 
 /* 本週 vs 上週 */
 function weekCmp(){const t=today(),wk=weekKey(t),agg=(st,n)=>{let c=0,q=0,f=0,x=0;for(let i=0;i<n;i++){const d=addDays(st,i);if(d>t||diff(TS(),d)<0)continue;const L=S.log[d];if(!L)continue;if(cleared(d))c++;q+=actives(d).filter(z=>L.done&&L.done[z.id]).length;f+=(L.focus||[]).reduce((a,z)=>a+(z.min||0),0);
@@ -1833,7 +1847,8 @@ function vToday0(){const t=today(),y=addDays(t,-1),D=viewY?y:t,dn=diff(S.start,t
   if(q.type==='screen'){const v=L.scr,over=v!=null&&!d;return`<div class="q ${d?'done':''}"><button class="box" data-q="${q.id}" style="${over?'border-color:var(--red);color:var(--red)':''}">${d?'✓':over?'✕':''}</button><button class="nm" data-info="q:${q.id}"><span class="qn">📱 ${esc(q.name)}</span><span class="cntw">${v!=null?`<b style="color:${over?'var(--red)':'var(--cyan)'}">${fmtMin(v)}</b><span class="muted">/ 目標 ${fmtMin(q.goal)}</span>`:`<span class="muted">目標 ${fmtMin(q.goal)} 內</span>`}</span></button>${tag(q.stat)}<span class="xp">${d?(d.crit?'⚡':'')+'+'+d.xp:'+'+q.xp+'↑'}</span></div>`}
   const lb=d&&d.lv!=null&&q.lv?`<span class="lvb" style="color:${ELV[d.lv][2]};border-color:${ELV[d.lv][2]}66">${ELV[d.lv][0]}・${q.amt&&d.amt?d.amt+' '+(q.unit||'分鐘'):esc(q.lv[d.lv])}</span>`:'';
   return`<div class="q ${d?'done':''}"><button class="box" data-q="${q.id}">${d?'✓':''}</button><button class="nm" data-info="q:${q.id}"><span class="qn">${esc(q.name)}</span>${lb}</button>${tag(q.stat)}<span class="xp">${d?(d.crit?'⚡':'')+'+'+d.xp:(q.lv?'+'+Math.round(q.xp*.5)+'~':'+')+(q.lv?Math.round(q.xp*1.6):q.xp)}</span></div>`};
- h+=act.length?Object.keys(STATS).map(k=>{const g=act.filter(q=>q.stat===k);if(!g.length)return'';const n=g.filter(q=>L.done[q.id]).length;return`<div class="slot" style="color:${STATS[k].c}">${STAT_IC[k]} ${STATS[k].n}<span>${n}/${g.length}</span></div>`+g.map(row).join('').replace(new RegExp(tag(k).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'),'')}).join(''):(isRest(D)?'<div class="restb"><div style="font-size:40px">🏖️</div><b>週末休息日</b><p class="muted">沒有任務，連續天數不會斷。<br>做了什麼想記的，寫在下面的「週末回報」。'+(isFightDay()&&!viewY?'<br>⚔️ 本週 Boss 在戰鬥頁等你。':'')+'</p></div>':'<p class="muted">今天沒有排任務 😴</p>');
+ h+=isRest(D)?'<div class="restb"><div style="font-size:40px">🏖️</div><b>週末休息日</b><p class="muted">沒有必做任務，連續天數不會斷。<br>做了什麼想記的，寫在下面的「週末回報」。'+(isFightDay()&&!viewY?'<br>⚔️ 本週 Boss 在戰鬥頁等你。':'')+'</p></div>':'';
+ h+=act.length?Object.keys(STATS).map(k=>{const g=act.filter(q=>q.stat===k);if(!g.length)return'';const n=g.filter(q=>L.done[q.id]).length;return`<div class="slot" style="color:${STATS[k].c}">${STAT_IC[k]} ${STATS[k].n}<span>${n}/${g.length}</span></div>`+g.map(row).join('').replace(new RegExp(tag(k).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'),'')}).join(''):'<p class="muted">今天沒有排任務 😴</p>';
  h+='</div>';
  if(!viewY)h+=todayTodos(t);
  h+=vExtra(D);
@@ -1923,7 +1938,7 @@ function realData(){const t=today(),cnt=(ids,a,b)=>{let n=0;for(let i=a;i<b;i++)
  const s1=avg(0,7),s0=avg(7,14);
  if(s1!=null)h+=`<div class="rd"><span class="nm">螢幕時間（日均）</span><b>${fmtMin(s1)}</b><span class="dl ${s0!=null&&s1<s0?'up':s0!=null&&s1>s0?'dn':''}">${s0==null?'—':s1<s0?'▼'+(s0-s1)+'m':s1>s0?'▲'+(s1-s0)+'m':'—'}</span><span class="muted">${s0!=null?'上週 '+fmtMin(s0):''}</span></div>`;
  return h+`</div>`}
-function scrChart(){const g=180,t=today(),days=[];for(let i=6;i>=0;i--){const d=addDays(t,-i);days.push([d,S.log[d]&&S.log[d].scr])}
+function scrChart(){const g=120,t=today(),days=[];for(let i=6;i>=0;i--){const d=addDays(t,-i);days.push([d,S.log[d]&&S.log[d].scr])}
  if(!days.some(x=>x[1]!=null))return'';const mx=Math.max(g*1.3,...days.map(x=>x[1]||0)),H=110,W=300,bw=30;
  let svg=`<svg viewBox="0 0 ${W} ${H+22}" style="width:100%">`;days.forEach(([d,v],i)=>{const x=12+i*41;if(v!=null){const hh=v/mx*H;svg+=`<rect x="${x}" y="${H-hh}" width="${bw}" height="${hh}" rx="5" fill="${v<=g?'#4fd1ff':'#ff5d6c'}" opacity=".85"/><text x="${x+bw/2}" y="${H-hh-4}" fill="#e6eefc" font-size="10" text-anchor="middle">${(v/60).toFixed(1)}</text>`}svg+=`<text x="${x+bw/2}" y="${H+16}" fill="#7d8aa6" font-size="11" text-anchor="middle">${WD[parse(d).getDay()]}</text>`});
  const gy=H-g/mx*H;return`<div class="panel"><div class="ptitle">[螢幕時間]<span>近 7 天（小時）</span></div>${svg}<line x1="4" x2="${W-4}" y1="${gy}" y2="${gy}" stroke="#f5c451" stroke-dasharray="4 4"/></svg></div>`.replace('</svg><line','<line')}
@@ -1946,7 +1961,7 @@ function vMe(){const L=lvInfo(S.xp),r=rankOf(L.lv),nx=RANKS.find(x=>x[0]>L.lv);
  <div style="font-size:20px;font-weight:800"><span style="color:${AURA[r[1]]}">${r[1]} 級</span>・Lv.${L.lv} ${r[2]}</div>
  <div class="pw">戰力 <b>${power()}</b></div><p class="muted" style="margin:4px 0 10px">${nx?`Lv.${nx[0]} 晉升 ${nx[1]} 級`:'已達最高階級'}</p>
  <div class="eqrow">${['weapon','armor','acc'].map(k=>{const g=eqItem(k);return`<div><span>${g?gearIcon(k,g.tier):'—'}</span><small>${GEAR[k].n}</small>${gearName(g)}</div>`}).join('')}</div>
- ${radar()}<div class="stats">${Object.keys(STATS).map(k=>`<div><b style="color:${STATS[k].c}">${S.stats[k]||0}</b><span class="muted">${STATS[k].n}</span></div>`).join('')}</div></div>`;
+ ${radar()}<div class="stats">${Object.keys(STATS).map(k=>`<div><b style="color:${STATS[k].c}">${Math.floor(S.stats[k]||0)}</b><span class="muted">${STATS[k].n}</span></div>`).join('')}</div></div>`;
  h+=bagPanel()+petPanel()+clsPanel();
  const an=ACH.filter(a=>S.ach[a[0]]).length,sn=SECRET.filter(a=>S.ach[a[0]]).length;
  h+=`<div class="panel"><div class="ptitle">[成就・稱號]<span>${an}/${ACH.length}</span></div><p class="muted" style="margin:-4px 0 8px;font-size:12px">點已解鎖的成就，裝上稱號${S.title&&S.ach[S.title]?`・目前：<b style="color:var(--gold)">${TITLES[S.title]}</b>`:''}</p><div class="ach">${ACH.map(a=>`<button data-title="${a[0]}" class="${S.ach[a[0]]?'':'off'} ${S.title===a[0]?'eqt':''}"><b>${a[1]}</b>${a[2]}<div class="muted" style="font-size:10px;margin-top:2px">${a[3]}</div></button>`).join('')}</div>
@@ -2056,7 +2071,7 @@ $('#view').addEventListener('click',e=>{const el=e.target.closest('[data-sp],[da
   case'pCfg':return showPushCfg();
   case'todoAdd':{const v=$('#todotx').value,dd=$('#todod').value;return todoAdd(v,dd||null)}
   case'jSave':{const tx=($('#jtxt').value||'').trim();if(!tx)return toast('先寫點什麼');S.journal=S.journal||[];S.journal.unshift({t:Date.now(),d:today(),type:'user',text:tx.slice(0,2000),mood:S.jm==null?null:S.jm});
-   jDraft='';S.jm=null;if(S.jxp!==today()){S.jxp=today();S.stats.SPI=(S.stats.SPI||0)+1;gain(10,0);toast('<b>[勇者日誌]</b> 今天第一篇 +10 XP　心靈 +1')}else toast('<b>已寫入日誌</b>');sfx('done');return after()}
+   jDraft='';S.jm=null;if(S.jxp!==today()){S.jxp=today();addSt('SPI',SW.SPI);gain(10,0);toast('<b>[勇者日誌]</b> 今天第一篇 +10 XP　心靈 ↑')}else toast('<b>已寫入日誌</b>');sfx('done');return after()}
   case'fight':return startFight();
   case'giveup':return modal(`<h2>[專注討伐]</h2><div style="text-align:center">${minionSvg(dun().floor,110)}</div><div class="bigt" style="text-align:center">要逃跑嗎？</div><p class="muted" style="text-align:center">逃跑＝放棄這場專注。不會有獎勵，${esc(minionOf(dun().floor).n)}也還在。</p>`,[['繼續戰鬥','btn pri'],['🏃 逃跑','btn red',()=>{toast('成功逃走了……下次再來');const L=dayLog(today());L.quit=(L.quit||0)+1;S.timer=null;timerCancel();save();render()}]]);
   case'tHard':S.hard=!S.hard;if(S.hard)S.lastClosed=addDays(today(),-1);return after();
