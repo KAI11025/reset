@@ -454,7 +454,7 @@ const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/10
 
 
 
-const VER='v65・11/30 14:30';
+const VER='v66・11/30 23:20';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -542,9 +542,9 @@ const GUIDE={
   how:['先決定今天要做哪一種：複習、預習，還是寫作業','手機放遠一點，開一場 25 分鐘的專注討伐','複習的時候先闔上課本，自己回想重點，想不起來的再翻書（主動回想比重讀有效）','結束前寫一行：今天讀到哪、下次從哪裡開始'],
   when:'下課後或沒課的下午，趁腦袋還清醒的時候。有班的日子做迷你 10 分鐘就好。',
   tip:'作業先挑最難的那題做，簡單的留到最後。'},
- train:{why:'身體不是只有道館。用「時間 × 強度」換成修練點數，道館、跑步、游泳、重訓都能公平比較，哪天沒去道館也有路可以走。',
-  how:['做完運動，點這個任務：選項目、時間、強度','強度用講話測試：還能唱歌＝輕鬆 ×0.5、能講話不能唱歌＝中等 ×1、只能講幾個字＝高強度 ×2','一天可以記好幾筆，點數會累加，自動升級'],
-  when:'迷你 15 點：散步或伸展 30 分鐘。標準 40 點：慢跑 40 分鐘、間歇 20 分鐘。精英 80 點：道館完整一堂。休息日做伸展、滾筒也算迷你，恢復也是訓練。',
+ train:{why:'身體不是只有道館。用「時間 × 強度」換成修練點數，道館、跑步、游泳、健身都能公平比較，哪天沒去道館也有路可以走。健身比較特別，用「組數 × 費力程度」算，因為重訓休息時間很長，看時間不準。',
+  how:['做完運動，點這個任務：選項目、時間、強度','強度用講話測試：還能唱歌＝輕鬆 ×0.5、能講話不能唱歌＝中等 ×1、只能講幾個字＝高強度 ×2','健身：記「正式組」的組數（熱身不算），強度看每組做完還能多做幾下：5 下以上 ×2.5、3～4 下 ×3.5、1～2 下 ×4.5、力竭 ×5.5','一天可以記好幾筆，點數會累加，自動升級'],
+  when:'迷你 15 點：散步或伸展 30 分鐘。標準 40 點：慢跑 40 分鐘、間歇 20 分鐘、健身 12 組中等。精英 80 點：道館完整一堂、健身 18 組費力。休息日做伸展、滾筒也算迷你，恢復也是訓練。',
   tip:'每週累積 300 點，開週常寶箱。'},
  screen:{why:'只算「可有可無」的時間：打電動、IG／抖音這類社群、YouTube、Netflix。查資料、傳訊息、導航、讀書不算。看到真實的數字才會有感覺，追蹤是為了看趨勢有沒有在往下。',
   how:['iPhone 設定 → 螢幕使用時間 → 查看所有活動 → 點那一天','往下看「類別」：把「社交」＋「娛樂」＋「遊戲」加起來','YouTube、Netflix 如果被歸到別的類別，往下在 App 列表找到它們加進去','回來 app 輸入，2 小時內算完成，用得越少 XP 越多'],
@@ -1457,10 +1457,13 @@ function regionStory(k){const m=mapInfo();if(k==='end')return modal(`<h2>[塔頂
  const i=+k,R=REGIONS[i],seen=m.lap>0||m.step>=R.at;modal(`<h2>[${seen?R.n:'？？？'}]</h2><div class="regart" style="--rc:${seen?R.c:'#33435f'}"><svg viewBox="0 0 512 512" width="100">${icoPaths(R.ic,seen?R.c:'#33435f')}</svg></div><p class="story">${seen?R.s:`主線第 ${R.at} 步。還沒走到這裡。`}</p>`,[['關閉','btn pri']])}
 
 /* ---------- 身體修練：時間 × 強度 = 修練點數 ---------- */
-const ACTS=[['dojo','🥋','道館訓練',90,2],['fight','🥊','格鬥・對打',60,3],['run','🏃','跑步',30,1],['swim','🏊','游泳',30,1],['gym','🏋️','重訓',45,1],['hiit','🔥','間歇・衝刺',20,3],['ball','🏀','球類',60,1],['bike','🚴','騎車',40,1],['walk','🚶','走路・健行',40,0],['mob','🧘','伸展・滾筒',20,0],['other','✨','其他',30,1]];
+const ACTS=[['dojo','🥋','道館訓練',90,2],['fight','🥊','格鬥・對打',60,3],['run','🏃','跑步',30,1],['swim','🏊','游泳',30,1],['gym','🏋️','健身・重訓',12,1],['hiit','🔥','間歇・衝刺',20,3],['ball','🏀','球類',60,1],['bike','🚴','騎車',40,1],['walk','🚶','走路・健行',40,0],['mob','🧘','伸展・滾筒',20,0],['other','✨','其他',30,1]];
 const INT=[['輕鬆',.5,'還能唱歌'],['中等',1,'能聊天、不太喘'],['費力',1.5,'能講短句、會喘'],['很硬',2,'只能講幾個字']];
+// 重訓用「組數 × 費力程度（離力竭還差幾下）」算，講話測試不準
+const GINT=[['輕鬆',2.5,'還能多做 5 下以上'],['中等',3.5,'還能多做 3～4 下'],['費力',4.5,'還能多做 1～2 下'],['力竭',5.5,'一下都推不動']];
+const isG=a=>a&&a[0]==='gym';
 const BODY_WK=300;
-const bodyPts=(min,i)=>Math.round(min*INT[i][1]);
+const bodyPts=(min,i,g)=>Math.round(min*(g?GINT:INT)[i][1]);
 const bodyTotal=t=>((S.log[t]&&S.log[t].body)||[]).reduce((a,x)=>a+x.pts,0);
 function bodyWeek(t){const wk=weekKey(t);let p=0;for(let i=0;i<7;i++)p+=bodyTotal(addDays(wk,i));return{wk,p}}
 function bodyApply(t){const q=QUESTS.find(x=>x.id==='train'),L=dayLog(t),was=cleared(t),tot=bodyTotal(t),d=L.done.train;
@@ -1472,28 +1475,29 @@ function bodyAdd(t,s){s.tx=txId();const q=QUESTS.find(x=>x.id==='train'),L=dayLo
  if(!d){if(tot>=q.amt[0]){const lv=fLv(q,tot),r=reward(t,'trainL'+lv,Math.round(q.xp*ELV[lv][1]),q.stat,'quest');r.lv=lv;r.amt=tot;L.done.train=r;settle(t,was)}
   else toast(`<b>+${s.pts} 點</b>　還差 ${q.amt[0]-tot} 點完成迷你`)}
  else{const nl=fLv(q,tot);if(nl>d.lv){upgradeQuest(q,t,nl,1,tot);toast(`<b>升級！</b>　身體修練 → ${ELV[nl][0]}（${tot} 點）`)}else{d.amt=tot;toast(`<b>+${s.pts} 點</b>　今天累計 ${tot} 點`)}}
- jlog(s.ic,`身體修練：${s.n} ${s.min} 分鐘・${INT[s.i][0]}（+${s.pts} 點）`);
+ jlog(s.ic,`身體修練：${s.n} ${s.sets?s.sets+' 組・'+GINT[s.i][0]:s.min+' 分鐘・'+INT[s.i][0]}（+${s.pts} 點）`);
  const w=bodyWeek(t);S.bodyWk=S.bodyWk||{};if(wk0<BODY_WK&&w.p>=BODY_WK&&!S.bodyWk[w.wk]){S.bodyWk[w.wk]=1;S.gold+=60;txAdd('gold',60);txAdd('bodywk',w.wk);jlog('🏆',`週常達成：本週修練 ${w.p} 點`);
   qModal(`<h2>[週常任務] 達成</h2><div class="bigt" style="text-align:center">本週修練 ${w.p} 點</div><p class="muted" style="text-align:center">WHO 建議每週 150～300 分鐘中等強度運動，你做到了。</p><p class="gold" style="text-align:center">+60 G　＋週常寶箱</p>`,[['打開寶箱','btn pri',(tx0=>()=>withTx(tx0,()=>{if(!S.bodyWk[w.wk])return;S.wkChest=S.wkChest||{};if(!S.wkChest[w.wk])S.wkChest[w.wk]=dropLoot('bodywk'+w.wk,true,'週常寶箱');after()}))(TX)]])}
  after()}
 function bodyDel(t,i){const L=dayLog(t);if(!L.body||!L.body[i])return;const s=L.body.splice(i,1)[0];bodyApply(t);txRevert(s.tx);jlog('↩️',`刪除修練紀錄：${s.n} ${s.min} 分鐘`);after()}
 function openBody(t,pre){const q=QUESTS.find(x=>x.id==='train');pre=pre||{};let a=ACTS.find(x=>x[0]===pre.act)||null,min=pre.min||(a?a[3]:30),it=pre.i!=null?pre.i:(a?a[4]:1);
- const draw=()=>{const pts=bodyPts(min,it),cur=bodyTotal(t),tot=cur+pts,lv=tot>=q.amt[0]?fLv(q,tot):-1,w=bodyWeek(t);
+ if(isG(a)&&pre.sets)min=pre.sets;else if(isG(a)&&pre.min)min=Math.max(1,Math.min(40,Math.round(pre.min/4)));
+ const draw=()=>{const G=isG(a),IT=G?GINT:INT,pts=bodyPts(min,it,G),cur=bodyTotal(t),tot=cur+pts,lv=tot>=q.amt[0]?fLv(q,tot):-1,w=bodyWeek(t);
   $('#bact').innerHTML=ACTS.map(x=>`<button class="${a&&a[0]===x[0]?'on':''}" data-ba="${x[0]}"><span>${x[1]}</span>${x[2]}</button>`).join('');
-  $('#bmin').textContent=min;$('#bint').innerHTML=INT.map((x,i)=>`<button class="${i===it?'on':''}" data-bi="${i}"><b>${x[0]}</b><small>${x[2]}</small></button>`).join('');
-  $('#bprev').innerHTML=`<b style="font:800 26px var(--mono);color:var(--cyan)">+${pts}</b> 點　<span class="muted">${min} 分 × ${INT[it][1]}</span><div style="margin-top:4px;font-size:13px">今天累計 <b>${tot}</b> 點 → ${lv<0?`<span class="muted">還差 ${q.amt[0]-tot} 點完成迷你</span>`:`<b style="color:${ELV[lv][2]}">${ELV[lv][0]}</b>`}</div><div class="muted" style="font-size:11px;margin-top:2px">迷你 ${q.amt[0]}・標準 ${q.amt[1]}・精英 ${q.amt[2]}　｜　本週 ${w.p+pts}/${BODY_WK}</div>`;
+  $('#bmin').textContent=min;$('#bunit').textContent=G?'組':'分鐘';$('#bmh').textContent=G?'做了幾組（熱身不算）':'多久';$('#bih').textContent=G?'強度（每組做完，離力竭還差幾下）':'強度（講話測試）';$('#bint').innerHTML=IT.map((x,i)=>`<button class="${i===it?'on':''}" data-bi="${i}"><b>${x[0]}</b><small>${x[2]}</small></button>`).join('');
+  $('#bprev').innerHTML=`<b style="font:800 26px var(--mono);color:var(--cyan)">+${pts}</b> 點　<span class="muted">${min} ${G?'組':'分'} × ${IT[it][1]}</span><div style="margin-top:4px;font-size:13px">今天累計 <b>${tot}</b> 點 → ${lv<0?`<span class="muted">還差 ${q.amt[0]-tot} 點完成迷你</span>`:`<b style="color:${ELV[lv][2]}">${ELV[lv][0]}</b>`}</div><div class="muted" style="font-size:11px;margin-top:2px">迷你 ${q.amt[0]}・標準 ${q.amt[1]}・精英 ${q.amt[2]}　｜　本週 ${w.p+pts}/${BODY_WK}</div>`;
   const ok=$('#modal [data-m="1"]');if(ok)ok.disabled=!a};
  modal(`<h2>[身體修練]</h2><div class="gd"><h4>做了什麼</h4></div><div class="bact" id="bact"></div>
- <div class="gd"><h4>多久</h4></div><div class="fset"><button class="fstep" data-bm="-5">−</button><div class="fval"><b id="bmin">${min}</b> <small class="muted">分鐘</small></div><button class="fstep" data-bm="5">＋</button></div>
- <div class="gd"><h4>強度（講話測試）</h4></div><div class="bint" id="bint"></div><div class="bprev" id="bprev"></div>`,
- [['取消','btn'],['記錄','btn pri',()=>{if(!a)return toast('先選項目');xDraft='';bodyAdd(t,{act:a[0],ic:a[1],n:a[2],min,i:it,pts:bodyPts(min,it),at:Date.now()})}]]);
+ <div class="gd"><h4 id="bmh">多久</h4></div><div class="fset"><button class="fstep" data-bm="-5">−</button><div class="fval"><b id="bmin">${min}</b> <small class="muted" id="bunit">分鐘</small></div><button class="fstep" data-bm="5">＋</button></div>
+ <div class="gd"><h4 id="bih">強度（講話測試）</h4></div><div class="bint" id="bint"></div><div class="bprev" id="bprev"></div>`,
+ [['取消','btn'],['記錄','btn pri',()=>{if(!a)return toast('先選項目');xDraft='';bodyAdd(t,isG(a)?{act:a[0],ic:a[1],n:a[2],sets:min,min:min*3,i:it,pts:bodyPts(min,it,1),at:Date.now()}:{act:a[0],ic:a[1],n:a[2],min,i:it,pts:bodyPts(min,it),at:Date.now()})}]]);
  draw();$('#mcard').onclick=e=>{const b=e.target.closest('[data-ba],[data-bm],[data-bi]');if(!b)return;const d=b.dataset;
-  if(d.ba){const nx=ACTS.find(x=>x[0]===d.ba);if(!a||a[0]!==nx[0]){a=nx;if(!pre.min)min=nx[3];it=nx[4]}}
-  if(d.bm)min=Math.max(5,Math.min(240,min+ +d.bm));if(d.bi!==undefined)it=+d.bi;draw()}}
+  if(d.ba){const nx=ACTS.find(x=>x[0]===d.ba);if(!a||a[0]!==nx[0]){const sw=isG(a)!==isG(nx);a=nx;if(!pre.min||sw)min=nx[3];it=nx[4]}}
+  if(d.bm)min=isG(a)?Math.max(1,Math.min(40,min+Math.sign(+d.bm))):Math.max(5,Math.min(240,min+ +d.bm));if(d.bi!==undefined)it=+d.bi;draw()}}
 function bodyList(t){const L=S.log[t],B=(L&&L.body)||[];if(!B.length)return'';
- return`<div class="gd"><h4>今天的紀錄</h4></div>${B.map((s,i)=>`<div class="item" style="padding:8px 0"><span class="gic">${s.ic}</span><span class="nm">${esc(s.n)} <small class="muted">${s.min} 分・${INT[s.i][0]}</small></span><b style="font-family:var(--mono)">+${s.pts}</b><button class="btn sm" data-bdel="${i}" style="margin-left:8px">刪除</button></div>`).join('')}`}
-function guessBody(tx){const map=[[/道館|練拳|練柔術|MMA|拳擊|柔術|摔角|泰拳|去練|訓練/i,'dojo'],[/跑步|慢跑|晨跑|夜跑|跑/,'run'],[/游泳|游/,'swim'],[/重訓|健身|舉重|臥推|深蹲/,'gym'],[/間歇|HIIT|衝刺|tabata/i,'hiit'],[/籃球|羽球|排球|足球|網球|桌球|打球/,'ball'],[/騎車|單車|腳踏車|自行車/,'bike'],[/走路|散步|健行|爬山/,'walk'],[/伸展|瑜伽|滾筒|拉筋|放鬆/,'mob']];
- const f=map.find(m=>m[0].test(tx)),j=judgeExtra(tx);return{act:f?f[1]:'other',min:j.min?Math.max(5,Math.min(240,Math.round(j.min/5)*5)):null}}
+ return`<div class="gd"><h4>今天的紀錄</h4></div>${B.map((s,i)=>`<div class="item" style="padding:8px 0"><span class="gic">${s.ic}</span><span class="nm">${esc(s.n)} <small class="muted">${s.sets?s.sets+' 組・'+GINT[s.i][0]:s.min+' 分・'+INT[s.i][0]}</small></span><b style="font-family:var(--mono)">+${s.pts}</b><button class="btn sm" data-bdel="${i}" style="margin-left:8px">刪除</button></div>`).join('')}`}
+function guessBody(tx){const map=[[/重訓|健身|舉重|臥推|深蹲|硬舉/,'gym'],[/道館|練拳|練柔術|MMA|拳擊|柔術|摔角|泰拳|去練|訓練/i,'dojo'],[/跑步|慢跑|晨跑|夜跑|跑/,'run'],[/游泳|游/,'swim'],[/重訓|健身|舉重|臥推|深蹲/,'gym'],[/間歇|HIIT|衝刺|tabata/i,'hiit'],[/籃球|羽球|排球|足球|網球|桌球|打球/,'ball'],[/騎車|單車|腳踏車|自行車/,'bike'],[/走路|散步|健行|爬山/,'walk'],[/伸展|瑜伽|滾筒|拉筋|放鬆/,'mob']];
+ const f=map.find(m=>m[0].test(tx)),j=judgeExtra(tx),st=tx.match(/(\d+)\s*組/);return{act:f?f[1]:'other',sets:st?Math.min(40,+st[1]):null,min:j.min?Math.max(5,Math.min(240,Math.round(j.min/5)*5)):null}}
 
 /* ---------- v27：週／月追蹤（參考 Quiet Progress 的格子與完成率） ---------- */
 const TODO_XP=10,TODO_CAP=5;
