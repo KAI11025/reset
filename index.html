@@ -454,7 +454,7 @@ const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/10
 
 
 
-const VER='v68・12/4 01:50';
+const VER='v69・12/4 01:50';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -500,8 +500,8 @@ const QUESTS=[
  {id:'nophone',name:'上床後不滑手機',stat:'DIS',xp:20,slot:'night',hint:'忙完要睡就放下手機，躺上床就不再滑。手機放在伸手拿不到的地方充電',unit:'天'},
  {id:'sleep_off',name:'00:30 前上床',stat:'VIT',xp:30,slot:'night',days:[],old:{until:'2026-11-30',shift:'off'},group:'sleep',gname:'準時上床',unit:'天'},
  {id:'sleep_on',name:'下班後 1 小時內上床',stat:'VIT',xp:30,slot:'night',days:[],old:{until:'2026-11-30',shift:'on'},group:'sleep',gname:'準時上床',unit:'天'},
- {id:'sleep',name:'到家 1 小時內上床',stat:'VIT',xp:30,slot:'night',end:'2026-12-04',old:{until:'2026-11-30',days:[]},hint:'不管幾點到家（下班、載人），到家後 1 小時內關燈躺平',unit:'天'},
- {id:'water',name:'喝水',stat:'VIT',xp:25,slot:'night',old:{until:'2026-12-04',days:[]},hint:'一天下來喝了多少水（茶、無糖飲料也算，含糖飲料、酒不算）',lv:['1500 ml','2500 ml','3500 ml'],amt:[1500,2500,3500],unit:'ml'},
+ {id:'sleep',name:'到家 1 小時內上床',stat:'VIT',xp:30,slot:'night',end:'2026-12-03',old:{until:'2026-11-30',days:[]},hint:'不管幾點到家（下班、載人），到家後 1 小時內關燈躺平',unit:'天'},
+ {id:'water',name:'喝水',stat:'VIT',xp:25,slot:'night',old:{until:'2026-12-03',days:[]},hint:'一天下來喝了多少水（茶、無糖飲料也算，含糖飲料、酒不算）',lv:['1500 ml','2500 ml','3500 ml'],amt:[1500,2500,3500],unit:'ml'},
  {id:'review',name:'睡前復盤',stat:'SPI',xp:15,slot:'night',hint:'今天 3 件順利的事＋為什麼；明天改一件事',lv:['寫 1 行','寫 3 件好事','3 件好事＋明天改進'],unit:'篇'},
  {id:'goodtime',name:'美好時光日誌',stat:'SPI',xp:25,slot:'night',days:[1,4],old:{until:'2026-11-23',days:[]},hint:'回想這 2～3 天做過的事，挑 3～5 件記：\n投入度 0–10＋能量 0–10（5 是中間）＋一句為什麼',lv:['記 1 件','記 3 件','記 5 件＋找規律'],unit:'篇'},
  {id:'weekly',name:'每週回顧',stat:'SPI',xp:40,slot:'night',days:[1],hint:'上週最大的進步／最卡的地方／這週只改一件事',unit:'次'}];
