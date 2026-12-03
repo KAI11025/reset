@@ -454,7 +454,7 @@ const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/10
 
 
 
-const VER='v66・11/30 23:20';
+const VER='v67・12/4 01:40';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -496,11 +496,12 @@ const QUESTS=[
  {id:'study',name:'讀書（課業）',stat:'INT',xp:25,slot:'pm',lv:['10 分鐘','45 分鐘','90 分鐘'],amt:[10,45,90],unit:'分鐘'},
  {id:'train',name:'身體修練',stat:'STR',xp:30,slot:'night',hint:'道館、跑步、游泳、重訓都算',lv:['15 點','40 點','80 點'],amt:[15,40,80],unit:'點',old:{until:'2026-11-21',days:[1,2,3,4,5],shift:'off'}},
  {id:'nosmoke',name:'今天沒抽菸',stat:'DIS',xp:30,slot:'night',always:true,old:{until:'2026-11-30',days:[]},hint:'想抽的時候先撐 5 分鐘：喝水、深呼吸、走一走。衝動通常 3～5 分鐘就會退。',unit:'天'},
- {id:'screen',name:'娛樂螢幕時間',stat:'DIS',xp:20,slot:'night',type:'screen',goal:120},
- {id:'nophone',name:'睡前 30 分鐘不滑手機',stat:'DIS',xp:20,slot:'night',hint:'手機放房間外充電',unit:'天'},
+ {id:'screen',name:'娛樂螢幕時間',stat:'DIS',xp:20,slot:'night',type:'screen',goal:150},
+ {id:'nophone',name:'上床後不滑手機',stat:'DIS',xp:20,slot:'night',hint:'忙完要睡就放下手機，躺上床就不再滑。手機放在伸手拿不到的地方充電',unit:'天'},
  {id:'sleep_off',name:'00:30 前上床',stat:'VIT',xp:30,slot:'night',days:[],old:{until:'2026-11-30',shift:'off'},group:'sleep',gname:'準時上床',unit:'天'},
  {id:'sleep_on',name:'下班後 1 小時內上床',stat:'VIT',xp:30,slot:'night',days:[],old:{until:'2026-11-30',shift:'on'},group:'sleep',gname:'準時上床',unit:'天'},
- {id:'sleep',name:'到家 1 小時內上床',stat:'VIT',xp:30,slot:'night',old:{until:'2026-11-30',days:[]},hint:'不管幾點到家（下班、載人），到家後 1 小時內關燈躺平',unit:'天'},
+ {id:'sleep',name:'到家 1 小時內上床',stat:'VIT',xp:30,slot:'night',end:'2026-12-04',old:{until:'2026-11-30',days:[]},hint:'不管幾點到家（下班、載人），到家後 1 小時內關燈躺平',unit:'天'},
+ {id:'sleep7',name:'昨晚睡滿 7 小時',stat:'VIT',xp:30,slot:'morning',old:{until:'2026-12-04',days:[]},hint:'起床後看 iPhone「健康」App 的睡眠，或自己估：上床到起床扣掉睡不著的時間',unit:'天'},
  {id:'review',name:'睡前復盤',stat:'SPI',xp:15,slot:'night',hint:'今天 3 件順利的事＋為什麼；明天改一件事',lv:['寫 1 行','寫 3 件好事','3 件好事＋明天改進'],unit:'篇'},
  {id:'goodtime',name:'美好時光日誌',stat:'SPI',xp:25,slot:'night',days:[1,4],old:{until:'2026-11-23',days:[]},hint:'回想這 2～3 天做過的事，挑 3～5 件記：\n投入度 0–10＋能量 0–10（5 是中間）＋一句為什麼',lv:['記 1 件','記 3 件','記 5 件＋找規律'],unit:'篇'},
  {id:'weekly',name:'每週回顧',stat:'SPI',xp:40,slot:'night',days:[1],hint:'上週最大的進步／最卡的地方／這週只改一件事',unit:'次'}];
@@ -547,22 +548,26 @@ const GUIDE={
   when:'迷你 15 點：散步或伸展 30 分鐘。標準 40 點：慢跑 40 分鐘、間歇 20 分鐘、健身 12 組中等。精英 80 點：道館完整一堂、健身 18 組費力。休息日做伸展、滾筒也算迷你，恢復也是訓練。',
   tip:'每週累積 300 點，開週常寶箱。'},
  screen:{why:'只算「可有可無」的時間：打電動、IG／抖音這類社群、YouTube、Netflix。查資料、傳訊息、導航、讀書不算。看到真實的數字才會有感覺，追蹤是為了看趨勢有沒有在往下。',
-  how:['iPhone 設定 → 螢幕使用時間 → 查看所有活動 → 點那一天','往下看「類別」：把「社交」＋「娛樂」＋「遊戲」加起來','YouTube、Netflix 如果被歸到別的類別，往下在 App 列表找到它們加進去','回來 app 輸入，2 小時內算完成，用得越少 XP 越多'],
+  how:['iPhone 設定 → 螢幕使用時間 → 查看所有活動 → 點那一天','往下看「類別」：把「社交」＋「娛樂」＋「遊戲」加起來','YouTube、Netflix 如果被歸到別的類別，往下在 App 列表找到它們加進去','回來 app 輸入，2.5 小時內算完成，用得越少 XP 越多'],
   when:'每天早上 app 會問你昨天用了多久，直接填就好。',
   tip:'想降低的話：在「App 限制」幫社交、娛樂、遊戲設每天 1 小時、把最常滑的 app 移出主畫面第一頁、螢幕改成灰階。'},
  nosmoke:{why:'菸癮最難的不是身體，是「心情不好就想抽」這個反射。每撐過一次，下次的衝動就弱一點。',
   how:['想抽的時候先跟自己說：等 5 分鐘再決定','這 5 分鐘：喝一大杯水、用鼻子慢慢吸 4 秒吐 6 秒做 10 次、起來走一走','心情不好的時候：先寫一句「我現在因為＿＿不爽」，或傳訊息給一個人，把情緒說出來而不是抽掉','身上不帶菸、不帶打火機，跟常一起抽的朋友說你在戒'],
   when:'每天睡前打勾，週末也要（週末不影響通關，但打勾有 XP）。',
   tip:'不小心抽了就誠實不打勾，明天重新開始就好。想用尼古丁貼片、口香糖，或打戒菸專線 0800-636-363（免費）都可以，戒菸靠輔助不丟臉。'},
- nophone:{why:'想戒掉一個習慣，最有效的方法是讓它看不到、拿不到，比硬撐有用太多。',
-  how:['睡前 30 分鐘，把手機拿到房間外面充電','改用實體鬧鐘或手錶叫你起床','空出來的時間，拿來寫復盤、伸展或看書'],
-  when:'訂一個固定時間，例如 00:00 手機就離開房間。'},
+ nophone:{why:'忙的時候用手機很正常，問題是「躺上床又滑一小時」。上床那一刻是最好切的點。',
+  how:['忙完、決定要睡了，就把手機拿去充電','充電的位置放在躺著伸手拿不到的地方','鬧鐘設好再放下，躺上床就不再拿起來'],
+  when:'每天，上床那一刻。'},
  sleep_off:{why:'睡眠是所有屬性的基礎。沒睡飽，隔天的自律、訓練、讀書全部都會打折。',
   how:['00:30 前上床關燈','睡前 1 小時把燈調暗','睡不著也先躺著，不要拿手機'],
   when:'沒班的日子。'},
  sleep_on:{why:'有班的日子晚睡沒辦法避免，目標是不要下班後又多滑兩個小時。',
   how:['下班回家先洗澡、刷牙','把手機拿去充電','1 小時內躺上床'],
   when:'有班的日子。記得在任務頁切成「有班」。'},
+ sleep7:{why:'睡眠是所有屬性的基礎。你常上班、載人，幾點睡不固定，所以不看幾點睡，只看有沒有睡夠。',
+  how:['早上起床看一下 iPhone「健康」App → 睡眠，或自己估','有 7 小時就打勾','前一晚很晚睡，就早上晚點起、或中午補眠，總量補到 7 小時也算'],
+  when:'每天早上，打的是「昨晚」的。',
+  tip:'晚上用「睡眠專注模式」，iPhone 會自動記錄睡眠時間。'},
  sleep:{why:'你常要上班、載女朋友，幾點睡不是你能完全決定的。能控制的是：到家之後不要又拖兩小時。',
   how:['到家先洗澡、刷牙，不要先坐下滑手機','手機拿去充電、燈調暗','1 小時內關燈躺平，睡不著也躺著','隔天早上盡量固定時間起床，晚睡就中午補 20 分鐘就好，不要一路睡到下午'],
   when:'每天，不管幾點到家。'},
@@ -653,7 +658,7 @@ load();
 /* ---------- 規則 ---------- */
 const dayLog=d=>{const L=S.log[d]||(S.log[d]={});L.done=L.done||{};L.cnt=L.cnt||{};L.side=L.side||{};L.focus=L.focus||[];return L};
 const isShift=d=>!!S.shift[d];
-const activeOn=(q,d)=>{const r=q.old&&d<q.old.until?q.old:q;return!(r.days&&!r.days.includes(parse(d).getDay()))&&!(r.shift==='off'&&isShift(d))&&!(r.shift==='on'&&!isShift(d))};
+const activeOn=(q,d)=>{if(q.end&&d>=q.end)return false;const r=q.old&&d<q.old.until?q.old:q;return!(r.days&&!r.days.includes(parse(d).getDay()))&&!(r.shift==='off'&&isShift(d))&&!(r.shift==='on'&&!isShift(d))};
 const isRest=d=>{const w=parse(d).getDay();return w===0||w===6};
 const restOK=d=>isRest(d)&&!!(S.log[d]&&(S.log[d].extra||[]).length);
 const dayOK=d=>cleared(d)||restOK(d);
@@ -842,7 +847,7 @@ const ACH=[
  ['epic','🟣','史詩級','拿到史詩以上的裝備',()=>Object.values(S.loot||{}).some(x=>x.rar>=2)],
  ['mapdone','🏰','踏破終焉','走完 100 天主線',()=>!!egg('mapdone')],
  ['hard','😈','自找苦吃','開啟硬核模式',()=>S.hard],
- ['detox','🧘','數位排毒','螢幕時間連續 7 天達標',()=>{let n=0;for(let i=0;i<60;i++){const L=S.log[addDays(today(),-i)];if(L&&L.scr!=null&&L.scr<=120){if(++n>=7)return true}else if(i>0)return false}return false}]];
+ ['detox','🧘','數位排毒','螢幕時間連續 7 天達標',()=>{let n=0;for(let i=0;i<60;i++){const L=S.log[addDays(today(),-i)];if(L&&L.scr!=null&&L.scr<=150){if(++n>=7)return true}else if(i>0)return false}return false}]];
 function checkAch(){const nw=[];for(const a of ACH.concat(SECRET))if(!S.ach[a[0]]&&a[4]()){S.ach[a[0]]=Date.now();txAdd('ach',a[0]);const sec=SECRET.includes(a);jlog('🏆',`${sec?'隱藏':''}成就解鎖：${a[1]} ${a[2]}`);if(a[0]!=='owl')nw.push([a,sec])}
  if(!nw.length)return;setTimeout(()=>{fxSound('win');haptic(2);if(nw.length===1){const[a,sec]=nw[0];notice(a[1],`${sec?'隱藏成就':'成就解鎖'}：${a[2]}`,`${sec?'':esc(a[3])+'<br>'}獲得稱號「${TITLES[a[0]]||a[2]}」，可以到角色頁裝上。`,sec?'purple':'gold')}
   else qModal(`<button class="mx" data-m="0">×</button><div class="ntc gold"><div class="ntci">🏆</div><div class="ntct">解鎖 ${nw.length} 個成就</div></div><div class="achlist">${nw.map(([a,sec])=>`<div><span>${a[1]}</span><b>${a[2]}</b><small>${sec?'隱藏成就':esc(a[3])}・稱號「${TITLES[a[0]]||a[2]}」</small></div>`).join('')}</div>`,[['繼續','btn pri']])},700)}
@@ -1501,7 +1506,7 @@ function guessBody(tx){const map=[[/重訓|健身|舉重|臥推|深蹲|硬舉/,'
 
 /* ---------- v27：週／月追蹤（參考 Quiet Progress 的格子與完成率） ---------- */
 const TODO_XP=10,TODO_CAP=5;
-const ROWS=()=>{const r=[];for(const q of QUESTS){const k=q.group||q.id;if(!r.find(x=>x.k===k))r.push({k,n:({woop:'一件事',study:'讀書',train:'身體',screen:'螢幕',nophone:'睡前不滑',sleep:'準時上床',review:'復盤',goodtime:'時光日誌',weekly:'週回顧'})[k]||q.gname||q.name,ids:QUESTS.filter(z=>(z.group||z.id)===k).map(z=>z.id)})}return r};
+const ROWS=()=>{const r=[];for(const q of QUESTS){const k=q.group||q.id;if(!r.find(x=>x.k===k))r.push({k,n:({woop:'一件事',study:'讀書',train:'身體',screen:'螢幕',nophone:'上床不滑',sleep:'準時上床',sleep7:'睡滿7h',review:'復盤',goodtime:'時光日誌',weekly:'週回顧'})[k]||q.gname||q.name,ids:QUESTS.filter(z=>(z.group||z.id)===k).map(z=>z.id)})}return r};
 function cellOf(row,d){const act=row.ids.map(id=>QUESTS.find(q=>q.id===id)).filter(q=>activeOn(q,d));if(!act.length)return'off';const L=S.log[d],dn=act.map(q=>L&&L.done&&L.done[q.id]).find(Boolean);
  if(dn)return dn.lv!=null?'l'+dn.lv:'ok';return'no'}
 const dayPct=d=>{const a=actives(d).length;return a?doneCount(d)/a:0};
@@ -1583,7 +1588,7 @@ function mindChart(y,m,N){const t=today(),dd=k=>`${y}-${pad(m)}-${pad(k)}`,W=340
 const tSeg=()=>`<div class="seg jtab tseg">${[['day','今天'],['week','本週'],['month','本月']].map(([k,n])=>`<button class="${(S.ttab||'day')===k?'on':''}" data-tt="${k}">${n}</button>`).join('')}</div>`;
 
 /* ---------- 推播通知（GitHub 排程 → Web Push → 主畫面 app） ---------- */
-const QSHORT={woop:'1 件事',study:'讀書',train:'身體修練',screen:'螢幕時間',nophone:'睡前不滑手機',sleep:'準時上床',review:'睡前復盤',goodtime:'美好時光日誌',weekly:'每週回顧'};
+const QSHORT={woop:'1 件事',study:'讀書',train:'身體修練',screen:'螢幕時間',nophone:'上床不滑手機',sleep:'準時上床',sleep7:'睡滿 7 小時',review:'睡前復盤',goodtime:'美好時光日誌',weekly:'每週回顧'};
 const PUSH_REPO='https://github.com/KAI11025/reset';
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
@@ -1942,7 +1947,7 @@ function realData(){const t=today(),cnt=(ids,a,b)=>{let n=0;for(let i=a;i<b;i++)
  const s1=avg(0,7),s0=avg(7,14);
  if(s1!=null)h+=`<div class="rd"><span class="nm">螢幕時間（日均）</span><b>${fmtMin(s1)}</b><span class="dl ${s0!=null&&s1<s0?'up':s0!=null&&s1>s0?'dn':''}">${s0==null?'—':s1<s0?'▼'+(s0-s1)+'m':s1>s0?'▲'+(s1-s0)+'m':'—'}</span><span class="muted">${s0!=null?'上週 '+fmtMin(s0):''}</span></div>`;
  return h+`</div>`}
-function scrChart(){const g=120,t=today(),days=[];for(let i=6;i>=0;i--){const d=addDays(t,-i);days.push([d,S.log[d]&&S.log[d].scr])}
+function scrChart(){const g=150,t=today(),days=[];for(let i=6;i>=0;i--){const d=addDays(t,-i);days.push([d,S.log[d]&&S.log[d].scr])}
  if(!days.some(x=>x[1]!=null))return'';const mx=Math.max(g*1.3,...days.map(x=>x[1]||0)),H=110,W=300,bw=30;
  let svg=`<svg viewBox="0 0 ${W} ${H+22}" style="width:100%">`;days.forEach(([d,v],i)=>{const x=12+i*41;if(v!=null){const hh=v/mx*H;svg+=`<rect x="${x}" y="${H-hh}" width="${bw}" height="${hh}" rx="5" fill="${v<=g?'#4fd1ff':'#ff5d6c'}" opacity=".85"/><text x="${x+bw/2}" y="${H-hh-4}" fill="#e6eefc" font-size="10" text-anchor="middle">${(v/60).toFixed(1)}</text>`}svg+=`<text x="${x+bw/2}" y="${H+16}" fill="#7d8aa6" font-size="11" text-anchor="middle">${WD[parse(d).getDay()]}</text>`});
  const gy=H-g/mx*H;return`<div class="panel"><div class="ptitle">[螢幕時間]<span>近 7 天（小時）</span></div>${svg}<line x1="4" x2="${W-4}" y1="${gy}" y2="${gy}" stroke="#f5c451" stroke-dasharray="4 4"/></svg></div>`.replace('</svg><line','<line')}
