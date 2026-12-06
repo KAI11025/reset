@@ -454,7 +454,7 @@ const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/10
 
 
 
-const VER='v69・12/4 01:50';
+const VER='v70・12/7 08:00';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -683,7 +683,7 @@ const skl=id=>S.skills[id]||0;
 const critRate=()=>.15+eqv('acc')+affix('crit');
 function power(){const L=lvInfo(S.xp).lv;return L*20+Math.round(Object.values(S.stats).reduce((a,b)=>a+b,0)*6)+['weapon','armor','acc'].reduce((a,k)=>{const g=eqItem(k);return a+tierOf(k)*40+(g&&g.rar?g.rar*15:0)},0)+Object.values(S.skills).reduce((a,b)=>a+b*25,0)}
 
-function streakBefore(d){let n=0,x=addDays(d,-1),F=S.frzUsed||{};while(diff(TS(),x)>=0&&n<400){if(cleared(x))n++;else if(!F[x])break;x=addDays(x,-1)}return n}
+function streakBefore(d){let n=0,x=addDays(d,-1),F=S.frzUsed||{};while(diff(TS(),x)>=0&&n<400){if(isRest(x)){x=addDays(x,-1);continue}if(cleared(x))n++;else if(!F[x])break;x=addDays(x,-1)}return n}
 function closeDays(){const t=today();let d=S.lastClosed?addDays(S.lastClosed,1):S.start;let n=0;
  while(diff(d,t)>1&&n<500){
   if(!isRest(d)&&!cleared(d)&&diff(TS(),d)>=0&&!(S.frzUsed||{})[d]&&(S.frz||0)>0&&streakBefore(d)>0){S.frz--;S.frzUsed=S.frzUsed||{};S.frzUsed[d]=1;jlog('🧊',`${d.slice(5).replace('-','/')} 沒通關，連續護符替你擋下了`);const md=d.slice(5).replace('-','/');setTimeout(()=>notice('🧊','連續護符生效',`${md} 沒通關，護符碎了，但 🔥 連續沒有斷。<br>剩 ${S.frz} 個護符${S.frz?'':'，商店 → 魔法可以補'}。`,'cyan'),600)}
@@ -695,7 +695,8 @@ function closeDays(){const t=today();let d=S.lastClosed?addDays(S.lastClosed,1):
   S.lastClosed=d;d=addDays(d,1);n++}
  todoDue();save()}
 const TODO_PEN=[15,10];
-function todoDue(){const t=today(),late=[];if(!S.penFrom)S.penFrom=t;for(const x of S.todos||[]){if(x.done||x.pen)continue;const due=x.d||addDays(x.wk,6);if(due<t&&due>=S.penFrom){x.pen=1;late.push(x)}}
+const todoD=x=>x.d||addDays(x.wk,4);// 沒填日期的委託＝這週五前（週末不催）
+function todoDue(){const t=today(),late=[];if(!S.penFrom)S.penFrom=t;for(const x of S.todos||[]){if(x.done||x.pen)continue;const due=todoD(x);if(due<t&&due>=S.penFrom){x.pen=1;late.push(x)}}
  if(!late.length)return;const g=TODO_PEN[0]*late.length,xp=TODO_PEN[1]*late.length;S.gold=Math.max(0,S.gold-g);S.xp=Math.max(0,S.xp-xp);late.forEach(x=>jlog('⏰',`委託逾期：${x.t}（-${TODO_PEN[0]}G -${TODO_PEN[1]} XP）`));
  setTimeout(()=>{sfx('bad');notice('⏰','委託逾期',`${late.map(x=>'・'+esc(x.t)).join('<br>')}<br><br>扣 <b class="gold">${g} G</b>、<b>${xp} XP</b>。做完還是拿得到完成獎勵，但扣掉的不會還。`,'red')},900)}
 
@@ -739,9 +740,9 @@ function undo(r){S.xp-=r.xp;S.gold-=r.gold;const st=STATS[r.stat]?r.stat:'SPI';a
  if(r.kind==='side')S.sideCount--;else if(r.kind==='quest')S.questCount--;if(r.crit)S.crits--;dun();if(r.hm)unHit(r.hm);else S.dun.dmg=Math.max(0,S.dun.dmg-(r.dmg||r.xp));
  if(r.li&&S.loot&&S.loot[r.li]){dropRemove(r.li);if(S.lootKeys&&r.lk)delete S.lootKeys[r.lk]}(r.li2||[]).forEach(id=>{if(S.loot&&S.loot[id])dropRemove(id)});[r.tx,...(r.tx2||[])].forEach(txRevert)}
 function streakCelebrate(){const n=streak(),t=today(),wk=weekKey(t),nx=STREAK_MS.find(x=>x>n);fxSound('win');haptic(3);
- const days=[...Array(7).keys()].map(i=>{const d=addDays(wk,i),c=d<=t&&diff(TS(),d)>=0&&cleared(d),f=(S.frzUsed||{})[d];return`<div class="${d===t?'now':''}"><span>${c?'🔥':f?'🧊':d<t&&diff(TS(),d)>=0?'·':'○'}</span><small>${WD[parse(d).getDay()]}</small></div>`}).join('');
+ const days=[...Array(7).keys()].map(i=>{const d=addDays(wk,i),c=d<=t&&diff(TS(),d)>=0&&cleared(d),f=(S.frzUsed||{})[d];return`<div class="${d===t?'now':''}"><span>${c?'🔥':f?'🧊':isRest(d)?'💤':d<t&&diff(TS(),d)>=0?'·':'○'}</span><small>${WD[parse(d).getDay()]}</small></div>`}).join('');
  qModal(`<div class="sk"><div class="skf">🔥</div><div class="skn"><span class="sko">${Math.max(0,n-1)}</span><span class="skc">${n}</span></div><div class="skt">天連續通關</div><div class="skw">${days}</div><p class="muted" style="margin:10px 0 0;font-size:13px">${nx?`再 ${nx-n} 天到 ${nx} 天里程碑`:'你已經超過所有里程碑了'}${S.frz?`・🧊 護符 ${S.frz}`:''}</p></div>`,[['繼續','btn pri']])}
-function settle(t,was){if(!was&&cleared(t)){if(diff(TS(),t)>=2&&!cleared(addDays(t,-1))&&!cleared(addDays(t,-2))&&setEgg('comeback'))jlog('🔥','斷掉之後，重新站起來');if(t===today()){if(S.celeb!==t){S.celeb=t;setTimeout(()=>streakCelebrate(),450)}else setTimeout(()=>toast(`<b>[系統]</b> 今日任務達成，連續 ${streak()} 天 🔥`),500)}
+function settle(t,was){if(!was&&cleared(t)){if(diff(TS(),t)>=2&&(()=>{let x=addDays(t,-1),k=0,miss=0;while(k<2&&diff(TS(),x)>=0){if(!isRest(x)){k++;if(!cleared(x))miss++}x=addDays(x,-1)}return k===2&&miss===2})()&&setEgg('comeback'))jlog('🔥','斷掉之後，重新站起來');if(t===today()){if(S.celeb!==t){S.celeb=t;setTimeout(()=>streakCelebrate(),450)}else setTimeout(()=>toast(`<b>[系統]</b> 今日任務達成，連續 ${streak()} 天 🔥`),500)}
  else setTimeout(()=>toast(`<b>[系統]</b> ${t.slice(5).replace('-','/')} 補登通關`),500)}}
 function doLevel(q,t,i){const was=cleared(t),L=dayLog(t);const r=reward(t,q.id+'L'+i,Math.round(q.xp*ELV[i][1]),q.stat,'quest');r.lv=i;r.amt=q.amt?q.amt[i]:1;L.done[q.id]=r;settle(t,was);after()}
 const lvButtons=q=>`<div class="lvpick">${q.lv.map((l,i)=>`<button data-pick="${i}" style="border-color:${ELV[i][2]}66"><b style="color:${ELV[i][2]}">${ELV[i][0]}</b><span>${esc(l)}</span><small>+${Math.round(q.xp*ELV[i][1])} XP</small></button>`).join('')}</div>`;
@@ -792,7 +793,7 @@ function setScreen(id,t,m){const q=QUESTS.find(x=>x.id===id),L=dayLog(t),was=cle
  if(m<=g){L.done[id]=reward(t,id,Math.round(q.xp*(1+Math.min(1,(g-m)/g))),q.stat,'quest');if(m<=g/2)setTimeout(()=>toast('<b>[系統]</b> 比目標少一半以上，XP 加成拉滿'),400)}
  else{sfx('bad');toast(`超標 ${m-g} 分鐘，明天再拚`)}
  settle(t,was);after()}
-function askScreen(){const t=today(),y=addDays(t,-1);if(S.asked===t||diff(TS(),y)<0)return;const q=QUESTS.find(q=>q.type==='screen'&&activeOn(q,y));
+function askScreen(){const t=today(),y=addDays(t,-1);if(S.asked===t||diff(TS(),y)<0)return;const q=actives(y).find(q=>q.type==='screen');
  if(!q||(S.log[y]&&S.log[y].scr!=null))return;S.asked=t;save();setTimeout(()=>openScreen(q.id,y,true),400)}
 
 /* ---------- 每日簽到 ---------- */
@@ -949,11 +950,11 @@ function txRevert(id){if(!id)return;S.journal=(S.journal||[]).filter(e=>e.tx!==i
  (L.best||[]).slice(0,1).forEach(b=>S.best=b);(L.ms||[]).forEach(m=>{S.msDone=(S.msDone||[]).filter(x=>x!==m)});(L.petmax||[]).slice(0,1).forEach(v=>{if(S.pet)S.pet.max=v});delete S.txLog[id]}
 function jlog(icon,text,type){S.journal=S.journal||[];S.journal.unshift(Object.assign({t:Date.now(),d:today(),icon,text,type:type||'sys'},TX?{tx:TX}:{}));if(S.journal.length>800)S.journal.length=800}
 const chapOf=d=>{const n=Math.floor(diff(weekKey(S.start),weekKey(d))/7)+1;return n<1?0:n};
-function weekReport(p){const wk=p.week;let q=0,side=0,xp=0,days=0,clr=0;
- for(let i=0;i<7;i++){const d=addDays(wk,i),L=S.log[d];if(diff(TS(),d)<0||!L)continue;days++;if(cleared(d))clr++;
+function weekReport(p){const wk=p.week;let q=0,side=0,xp=0,days=0,clr=0,wd=0,rp=0;
+ for(let i=0;i<7;i++){const d=addDays(wk,i),L=S.log[d];if(diff(TS(),d)<0||!L)continue;days++;if(isRest(d)){if(restOK(d))rp++}else{wd++;if(cleared(d))clr++}
   for(const k in L.done||{}){q++;xp+=L.done[k].xp||0}for(const k in L.side||{}){side++;xp+=L.side[k].xp||0}(L.focus||[]).forEach(f=>xp+=f.xp||0)}
  const B=BOSS[p.idx];if(!days)return;
- const warm=diff(S.start,wk)<0;jlog('📜',`${warm?'新手村結算':`第 ${chapOf(wk)} 章戰報`}｜通關 ${clr}/${days} 天・完成任務 ${q} 個・獲得 ${xp} XP・${warm?'暖身週沒有 Boss':`Boss ${B.n}：${p.dead?'擊破':p.fought?'敗北':'沒來挑戰'}`}`,'report')}
+ const warm=diff(S.start,wk)<0;jlog('📜',`${warm?'新手村結算':`第 ${chapOf(wk)} 章戰報`}｜平日通關 ${clr}/${wd} 天${rp?`・週末回報 ${rp} 天`:''}・完成任務 ${q} 個・獲得 ${xp} XP・${warm?'暖身週沒有 Boss':`Boss ${B.n}：${p.dead?'擊破':p.fought?'敗北':'沒來挑戰'}`}`,'report')}
 const STREAK_MS=[3,5,10,15,20,30,45,70];
 function streakMs(){S.msDone=S.msDone||[];for(const m of STREAK_MS)if(S.best>=m&&!S.msDone.includes(m)){S.msDone.push(m);txAdd('ms',m);jlog('🔥',`連續通關 ${m} 天`)}}
 const CN='〇一二三四五六七八九';
@@ -977,7 +978,7 @@ function insights(){const t=today(),M={};
  const cmp=(title,a,b,la,lb,good,meh)=>{if(a.length<2||b.length<2)return;const x=avg(a),y=avg(b),dv=x-y;
   out.push({title,txt:`${la}：${mEmo(x)} ${(x+1).toFixed(1)}　${lb}：${mEmo(y)} ${(y+1).toFixed(1)}`,note:Math.abs(dv)>=.5?(dv>0?good:meh):'差不多，看起來影響不大。'})};
  const g=f=>{const a=[],b=[];days.forEach(d=>{const r=f(d);if(r===true)a.push(md(d));else if(r===false)b.push(md(d))});return[a,b]};
- let[a,b]=g(d=>diff(TS(),d)>=0?cleared(d):null);cmp('通關的日子心情比較好嗎？',a,b,'通關','沒通關','做完任務的日子，你明顯比較開心。完成本身就是獎勵。','沒通關的日子反而心情比較好，可能任務太滿，壓力大。');
+ let[a,b]=g(d=>diff(TS(),d)>=0&&!isRest(d)?cleared(d):null);cmp('通關的日子心情比較好嗎？',a,b,'通關','沒通關','做完任務的日子，你明顯比較開心。完成本身就是獎勵。','沒通關的日子反而心情比較好，可能任務太滿，壓力大。');
  [a,b]=g(d=>{const L=S.log[addDays(d,-1)];if(!L||!L.done)return null;return!!(L.done.sleep_off||L.done.sleep_on)});cmp('前一晚準時上床，隔天心情？',a,b,'有準時','沒準時','睡眠對你的影響很大，準時上床是你最值得守住的任務。','準時睡的隔天心情反而比較差，可以觀察是不是睡太早睡不著。');
  [a,b]=g(d=>{const L=S.log[d];if(!L||!L.done)return null;return!!L.done.train});cmp('有訓練的日子？',a,b,'有練','沒練','練完心情明顯比較好，訓練對你來說也是充電。','有練的日子心情比較差，注意是不是太累、恢復不夠。');
  const sc=days.map(d=>S.log[d]&&S.log[d].scr).filter(v=>v!=null).sort((x,y)=>x-y);
@@ -985,7 +986,7 @@ function insights(){const t=today(),M={};
  [a,b]=g(d=>isShift(d));cmp('有班 vs 沒班？',a,b,'有班','沒班','上班的日子心情比較好，工作讓你有充實感。','上班的日子比較累，那幾天任務做迷你就好，別給自己太大壓力。');
  const r7=days.filter(d=>diff(d,t)<7).map(md),p7=days.filter(d=>diff(d,t)>=7&&diff(d,t)<14).map(md);
  if(r7.length>=2&&p7.length>=2){const x=avg(r7),y=avg(p7);out.unshift({title:'最近心情趨勢',txt:`這週 ${mEmo(x)} ${(x+1).toFixed(1)}　上週 ${mEmo(y)} ${(y+1).toFixed(1)}`,note:x-y>=.4?'這週狀態在往上 📈':y-x>=.4?'這週比較低落。可以回頭看日誌，找找是什麼在影響你。':'跟上週差不多，很穩。'})}
- const wd=[0,0,0,0,0,0,0].map(()=>[0,0]);for(let i=1;i<=28;i++){const d=addDays(t,-i);if(diff(TS(),d)<0)break;const w=parse(d).getDay();wd[w][1]++;if(cleared(d))wd[w][0]++}
+ const wd=[0,0,0,0,0,0,0].map(()=>[0,0]);for(let i=1;i<=28;i++){const d=addDays(t,-i);if(diff(TS(),d)<0)break;if(isRest(d))continue;const w=parse(d).getDay();wd[w][1]++;if(cleared(d))wd[w][0]++}
  const ws=wd.map((x,i)=>[i,x[1]>=2?x[0]/x[1]:null]).filter(x=>x[1]!=null);
  if(ws.length>=4){ws.sort((x,y)=>y[1]-x[1]);const best=ws[0],worst=ws[ws.length-1];if(best[1]-worst[1]>=.3)out.push({title:'一週裡的節奏',txt:`最穩：週${WD[best[0]]}（${Math.round(best[1]*100)}%）　最容易失守：週${WD[worst[0]]}（${Math.round(worst[1]*100)}%）`,note:`週${WD[worst[0]]}可以提前做 WOOP，先想好那天會卡在哪。`})}
  return{list:out,n:days.length}}
@@ -1016,9 +1017,9 @@ function aiData(N){const t=today(),n=Math.max(1,Math.min(N||45,diff(TS(),t)+1)),
   events:(S.journal||[]).filter(e=>e.type!=='user'&&diff(e.d,t)<35).slice(0,40).map(e=>e.d+' '+e.text),days}}
 // 委託提醒：越接近截止越常提醒（時間每件固定隨機）
 function remindTimes(){const now=Date.now(),out=[],at=(d,h0,h1,seed)=>{const[y,m,dd]=d.split('-').map(Number);const h=h0+hrand(seed)*(h1-h0);return new Date(y,m-1,dd,Math.floor(h),Math.floor((h%1)*60)).getTime()};
- for(const x of S.todos||[]){if(x.done)continue;const D=x.d||addDays(x.wk,6),k='rm'+x.id;
+ for(const x of S.todos||[]){if(x.done)continue;const D=todoD(x),k='rm'+x.id;
   const plan=[[-2,10,20],[-1,10,13],[-1,18,21.5],[0,9,11.5],[0,13,16],[0,18,20.5],[0,21.5,22.5]];
-  plan.forEach(([o,a,b],i)=>{const tm=at(addDays(D,o),a,b,k+i);if(tm>now+120e3&&tm<now+7*864e5)out.push(tm)})}
+  const seen={};plan.forEach(([o,a,b],i)=>{const dd=addDays(D,o);if(isRest(dd)){if(o<-1||seen[dd]||a<18)return;seen[dd]=1}const tm=at(dd,a,b,k+i);if(tm>now+120e3&&tm<now+7*864e5)out.push(tm)})}// 週末最多晚上一則（截止日當天，或週一截止的前一晚）
  out.sort((a,b)=>a-b);const m=[];for(const t of out)if(!m.length||t-m[m.length-1]>40*6e4)m.push(t);return m.slice(0,60)}
 let remT=null;function remindSync(force){if(!S.ghTok||!S.pushCfg)return;clearTimeout(remT);remT=setTimeout(async()=>{const ts=remindTimes(),key=ts.join(',');
  if(!force&&key===S.remKey&&S.remAt&&Date.now()-S.remAt<20*36e5)return;if(!ts.length&&!S.remKey)return;
@@ -1296,6 +1297,7 @@ const buffOn=k=>S.buff&&S.buff.d===today()?S.buff[k]||0:0;
 /* 嚮導台詞：取代每日一句，看時間和狀態講話 */
 function npcLine(){const h=new Date().getHours(),t=today(),dc=doneCount(t),nd=need(t),st=streak(),s=season(t);
  if(h>=1&&h<4)return'這個時間還醒著？睡覺也是任務。';
+ if(isRest(t))return h>=20?(restOK(t)?'週末回報收到了，好好休息。':'今天做了什麼？睡前寫一句週末回報就好。'):['週末，好好休息。連續不會斷。','休息日。想做什麼就做，晚上回報一下就好。','充電日。下週一再一起拚。'][dayNum(t)%3>=0?dayNum(t)%3:0];
  if(cleared(t))return st>=7?`連續 ${st} 天。你已經不是 ${st} 天前的你了。`:'今日通關。剩下的時間是你的。';
  if(s&&h<12)return`${s[2]} ${s[3]}期間，${s[4]}。`;
  if(h>=21&&nd-dc>0)return`還差 ${nd-dc} 項。做迷你版也算數。`;
@@ -1457,7 +1459,7 @@ function vMap(){const m=mapInfo(),R=REGIONS[m.r],cols=7,W=340,gx=44,gy=58,x0=38,
  const H=y0+(rows-1)*gy+44;
  return`<div class="panel sys"><div class="ptitle">[主線] 100 天之路<span>${m.lap?`第 ${m.lap+1} 輪・`:''}第 ${m.step} / ${MAP_N} 步</span></div>
  <div class="mhead"><div class="mreg" style="--rc:${R.c}"><svg viewBox="0 0 512 512" width="44">${icoPaths(R.ic,R.c)}</svg></div><div><b style="color:${R.c};font-size:17px">${R.n}</b><div class="muted" style="font-size:12px">${m.nx?`再通關 ${m.left} 天抵達「${m.nx.n}」`:`再通關 ${m.left} 天登上塔頂`}</div></div></div>
- <svg viewBox="0 0 ${W} ${H}" class="mapsvg">${path}${lbl}${nodes}</svg><p class="muted" style="text-align:center;font-size:11px;margin:0">只有<b>通關</b>的日子會前進一步（不是天數）${(t=>cleared(t)?'・今天已前進':`・今天再 <b style="color:var(--cyan)">${Math.max(0,need(t)-doneCount(t))}</b> 項就走下一步`)(today())}・點城鎮看劇情</p></div>`}
+ <svg viewBox="0 0 ${W} ${H}" class="mapsvg">${path}${lbl}${nodes}</svg><p class="muted" style="text-align:center;font-size:11px;margin:0">只有<b>通關</b>的日子會前進一步（不是天數）${(t=>cleared(t)||restOK(t)?'・今天已前進':isRest(t)?'・週末寫一則回報就前進一步':`・今天再 <b style="color:var(--cyan)">${Math.max(0,need(t)-doneCount(t))}</b> 項就走下一步`)(today())}・點城鎮看劇情</p></div>`}
 function regionStory(k){const m=mapInfo();if(k==='end')return modal(`<h2>[塔頂]</h2><p class="story">${m.lap>0||m.step>=MAP_N?MAP_END:'？？？'}</p>`,[['關閉','btn pri']]);
  const i=+k,R=REGIONS[i],seen=m.lap>0||m.step>=R.at;modal(`<h2>[${seen?R.n:'？？？'}]</h2><div class="regart" style="--rc:${seen?R.c:'#33435f'}"><svg viewBox="0 0 512 512" width="100">${icoPaths(R.ic,seen?R.c:'#33435f')}</svg></div><p class="story">${seen?R.s:`主線第 ${R.at} 步。還沒走到這裡。`}</p>`,[['關閉','btn pri']])}
 
@@ -1530,7 +1532,7 @@ function todayTodos(t){const L=(S.todos||[]).filter(x=>(!x.done&&(!x.d||x.d<=t)&
 /* ---------- 公會聯賽（每週和 4 位系統獵人比本週 XP） ---------- */
 const LG_T=[['銅','#c08457'],['銀','#c9d3e0'],['金','#f5c451'],['白金','#7ee0d6'],['鑽石','#7ab8ff'],['王者','#ff7ad9']],LG_N=['影刃・凜','鐵拳・豪','月詠・澪','狂狼・烈','白鴉・司','焰心・緋','靜流・湊','雷牙・迅','霧隱・朔','星砂・遙','蒼角・嵐','夜笛・律'];
 function lgBase(wk){let a=[];for(let i=1;i<=3;i++){const w=addDays(wk,-7*i);if(diff(TS(),addDays(w,6))<0)break;a.push(weekXP(w))}return Math.max(700,a.length?a.reduce((x,y)=>x+y,0)/a.length:700)}
-function lgBoard(wk,final){S.lg=S.lg||{tier:0};const tier=S.lg.wk===wk||!S.lg.wk?S.lg.tier:S.lg.tier,base=S.lg.wk===wk&&S.lg.base?S.lg.base:lgBase(wk),now=Date.now(),st=Date.parse(wk+'T04:00:00+08:00'),fr=final?1:Math.max(0,Math.min(1,(now-st)/(7*864e5)));
+function lgBoard(wk,final){S.lg=S.lg||{tier:0};const tier=S.lg.wk===wk||!S.lg.wk?S.lg.tier:S.lg.tier,base=S.lg.wk===wk&&S.lg.base?S.lg.base:lgBase(wk),now=Date.now(),st=Date.parse(wk+'T04:00:00+08:00'),fr=final?1:Math.max(0,Math.min(1,(now-st)/(5*864e5)));// 對手也週末休息
  const k0=Math.floor(hrand(wk+'n')*LG_N.length),rv=[0,1,2,3].map(i=>{const nm=LG_N[(k0+i*3)%LG_N.length],tgt=base*(.72+.14*i)*(1+.07*tier)*(.9+hrand(wk+'v'+i)*.2),cv=.55+hrand(wk+'c'+i)*.9;return{nm,xp:Math.round(tgt*Math.pow(fr,cv)),me:false}});
  const all=rv.concat([{nm:'你',xp:weekXP(wk),me:true}]).sort((a,b)=>b.xp-a.xp||(a.me?-1:1));return{tier,all,rank:all.findIndex(x=>x.me)+1}}
 function lgCheck(){const t=today(),wk=weekKey(t);if(diff(S.start,wk)<0)return;S.lg=S.lg||{tier:0};
@@ -1599,7 +1601,7 @@ function pushStatus(){clearTimeout(stT);stT=setTimeout(()=>{try{const t=today(),
  const order=['med','esp','woop','review','study','train','goodtime','nophone','weekly'],quick=miss.filter(q=>QUICK[q.id]).sort((x,y)=>order.indexOf(x.id)-order.indexOf(y.id)).map(q=>QUICK[q.id]);
  metaPut('status',{d:t,ds:S.dayStart||0,left:[...new Set(miss.map(q=>QSHORT[q.group||q.id]||q.gname||q.name))],quick,rest:isRest(t),total:act.length,done:doneCount(t),need:need(t),cleared:cleared(t),reported:restOK(t),streak:sk,ym:yMissed(),ms:STREAK_MS.find(x=>x>sk)||null,
   pet:hatched?petName():'',weak:hatched&&c.mood===0,egg:S.pet&&!hatched?Math.max(0,PSTAGE[1]-c.b):null,mapLeft:m.left,mapNext:m.nx?m.nx.n:'塔頂',
-  due:(S.todos||[]).filter(x=>!x.done&&x.d&&x.d<=t).map(x=>x.t),todos:(S.todos||[]).filter(x=>!x.done).map(x=>({t:x.t,d:x.d||addDays(x.wk,6)})),warm:diff(S.start,t)<0?diff(t,S.start):0,boss:diff(S.start,t)>=0&&(wd===0||wd===6)&&!S.boss.dead&&!S.boss.fought,bossName:b&&b.name,region:REGIONS[m.r].n,minion:minionOf(dun().floor).n,diary:!!(S.diary&&S.diary[t]&&(S.diary[t].text||'').trim()),at:Date.now()})}catch(e){}},600)}
+  due:(S.todos||[]).filter(x=>!x.done&&x.d&&x.d<=t).map(x=>x.t),todos:(S.todos||[]).filter(x=>!x.done).map(x=>({t:x.t,d:todoD(x)})),warm:diff(S.start,t)<0?diff(t,S.start):0,boss:diff(S.start,t)>=0&&(wd===0||wd===6)&&!S.boss.dead&&!S.boss.fought,bossName:b&&b.name,region:REGIONS[m.r].n,minion:minionOf(dun().floor).n,diary:!!(S.diary&&S.diary[t]&&(S.diary[t].text||'').trim()),at:Date.now()})}catch(e){}},600)}
 const pushOK=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
 const isApp=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
 const pushState=()=>!pushOK()?'none':Notification.permission==='denied'?'denied':Notification.permission==='granted'&&S.pushCfg?'on':'off';

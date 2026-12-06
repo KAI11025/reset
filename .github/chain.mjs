@@ -6,7 +6,9 @@ const SLOTS = [['morning', 7 * 60 + 41, 50], ['afternoon', 12 * 60 + 33, 300], [
 const now = +process.env.NOW || Date.now();
 const h = s => { let x = 2166136261; for (const c of s) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619) } x ^= x >>> 16; x = Math.imul(x, 2246822507); x ^= x >>> 13; return (x >>> 0) / 4294967296 };
 const twDate = t => new Date(t + 8 * 3600e3).toISOString().slice(0, 10);
-function slotsOf(day) { const base = Date.parse(day + 'T00:00:00+08:00'); return SLOTS.map(([type, m, r]) => ({ type, day, at: base + (m + Math.floor(h(day + type) * r)) * 60e3 })) }
+// 週末（六日）是休息日：只留晚上一則（提醒週末回報）
+const isWeekend = day => [0, 6].includes(new Date(day + 'T12:00:00Z').getUTCDay());
+function slotsOf(day) { const base = Date.parse(day + 'T00:00:00+08:00'); return SLOTS.filter(([type]) => !isWeekend(day) || type === 'night').map(([type, m, r]) => ({ type, day, at: base + (m + Math.floor(h(day + type) * r)) * 60e3 })) }
 function nextSlot(t) { const d0 = twDate(t); for (let i = 0; i < 3; i++) { const day = twDate(Date.parse(d0 + 'T12:00:00+08:00') + i * 864e5); for (const s of slotsOf(day)) if (s.at > t) return s } }
 const s = nextSlot(now), wait = s.at - now;
 const fmt = t => new Date(t + 8 * 3600e3).toISOString().slice(5, 16).replace('T', ' ');
