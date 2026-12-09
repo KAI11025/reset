@@ -454,7 +454,7 @@ const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/10
 
 
 
-const VER='v70・12/7 08:00';
+const VER='v71・12/9 西文過關';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -1026,9 +1026,10 @@ let remT=null;function remindSync(force){if(!S.ghTok||!S.pushCfg)return;clearTim
  try{await gh('/actions/workflows/remind.yml/dispatches',{method:'POST',body:JSON.stringify({ref:'main',inputs:{times:key}})});S.remKey=key;S.remAt=Date.now();save()}catch(e){}},1500)}
 async function chainKick(){if(!S.ghTok||!S.pushCfg)return;if(S.chainT&&Date.now()-S.chainT<2*36e5)return;S.chainT=Date.now();save();
  try{const j=await gh('/actions/workflows/chain.yml/runs?per_page=5');if((j.workflow_runs||[]).some(w=>w.status!=='completed'))return;await gh('/actions/workflows/chain.yml/dispatches',{method:'POST',body:JSON.stringify({ref:'main'})})}catch(e){S.chainT=0}}
+function espLast(){let b='';for(const d in S.log||{}){const L=S.log[d];if(L&&L.done&&L.done.esp&&d>b)b=d}return b}
 async function aiSync(force){if(!S.ghTok||!S.aiOn)return;if(!force&&S.syncT&&Date.now()-S.syncT<3*36e5)return;S.syncT=Date.now();
  try{let blob='';for(const n of[45,30,21,14]){blob=await seal(aiData(n));if(blob.length<60000)break}
-  await gh('/actions/workflows/sync.yml/dispatches',{method:'POST',body:JSON.stringify({ref:'main',inputs:{blob}})});S.syncOk=Date.now();S.syncErr=null;save();if(force)toast('已上傳最新紀錄')}
+  const esp=espLast();await gh('/actions/workflows/sync.yml/dispatches',{method:'POST',body:JSON.stringify({ref:'main',inputs:{blob,esp}})});S.syncOk=Date.now();S.espSent=esp;S.syncErr=null;save();if(force)toast('已上傳最新紀錄')}
  catch(e){S.syncT=0;S.syncErr=e.message;save();if(force)toast('上傳失敗：'+e.message);throw e}}
 function applyBonus(r){S.bonusGot=S.bonusGot||{};if(!r||!r.bonus||S.bonusGot[r.id])return;const bx=Math.max(0,Math.min(300,Math.round(+r.bonus.xp||0))),bg=Math.max(0,Math.min(200,Math.round(+r.bonus.gold||0)));if(!bx&&!bg)return;S.bonusGot[r.id]=1;gain(bx,bg);jlog('🎁',`公會長加分 +${bx} XP +${bg}G${r.bonus.why?'：'+r.bonus.why:''}`)}
 async function aiPull(force){if(!S.aiOn||!S.aiKey)return;if(!force&&S.repT&&Date.now()-S.repT<2*36e5)return;S.repT=Date.now();
@@ -1204,7 +1205,7 @@ function diaryInput(d,v){const p=dpage(d);p.text=v;p.upd=Date.now();clearTimeout
  const st=$('#dsave');if(st)st.textContent='儲存中…';
  dTimer=setTimeout(()=>{diaryWords(d,v);save();const s2=$('#dsave');if(s2)s2.textContent='✓ 已自動儲存 '+hm(Date.now());
   if(d===today()&&S.jxp!==d&&v.trim().length>=10){S.jxp=d;addSt('SPI',SW.SPI);gain(10,0);save();header();toast('<b>[日記]</b> 今天第一頁 +10 XP　心靈 ↑')}},700)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(dTimer);save();if(S.aiOn&&S.ghTok&&(!S.syncOk||Date.now()-S.syncOk>36e5)){S.syncT=0;aiSync().catch(()=>{})}}else if(S.seen)setTimeout(aiPull,2500)});window.addEventListener('pagehide',()=>save());
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(dTimer);save();if(S.aiOn&&S.ghTok&&(!S.syncOk||Date.now()-S.syncOk>36e5||espLast()!==(S.espSent||''))){S.syncT=0;aiSync().catch(()=>{})}}else if(S.seen)setTimeout(aiPull,2500)});window.addEventListener('pagehide',()=>save());
 function growTA(ta){ta.style.height='auto';ta.style.height=Math.max(180,ta.scrollHeight+2)+'px'}
 function earliestDay(){let e=S.start;for(const d in S.diary||{})if(d<e)e=d;(S.journal||[]).forEach(x=>{if(x.d<e)e=x.d});return addDays(e,-1)<e?e:e}
 function dayAdventure(d){const L=S.log[d],act=actives(d),done=L&&L.done?act.filter(q=>L.done[q.id]).length:0,fm=(L&&L.focus||[]).reduce((a,f)=>a+(f.min||0),0);

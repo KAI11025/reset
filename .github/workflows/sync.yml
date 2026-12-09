@@ -6,6 +6,10 @@ on:
       blob:
         description: encrypted data
         required: true
+      esp:
+        description: last date the 西文 task was done (YYYY-MM-DD), not secret
+        required: false
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -19,6 +23,7 @@ jobs:
       - name: write data branch
         env:
           BLOB: ${{ inputs.blob }}
+          ESP: ${{ inputs.esp }}
           TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
@@ -31,6 +36,7 @@ jobs:
           printf '%s' "$BLOB" > data/latest.enc
           python3 -c "import json;e=json.load(open('data/latest.enc'));assert e['apub'] and e['ct']"
           git add data/latest.enc
+          if printf '%s' "$ESP" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then printf '{"esp":"%s"}\n' "$ESP" > data/esp.json; git add data/esp.json; fi
           git diff --cached --quiet && exit 0
           git commit -qm "sync $(date -u +%F)"
           for i in 1 2 3; do git push -q origin data && exit 0; git pull -q --rebase origin data || true; sleep 3; done
