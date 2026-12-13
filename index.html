@@ -454,7 +454,7 @@ const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/10
 
 
 
-const VER='v72・12/10 14:40';
+const VER='v73・12/14 02:00';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -680,9 +680,17 @@ const critRate=()=>.15+eqv('acc')+affix('crit');
 function power(){const L=lvInfo(S.xp).lv;return L*20+Math.round(Object.values(S.stats).reduce((a,b)=>a+b,0)*6)+['weapon','armor','acc'].reduce((a,k)=>{const g=eqItem(k);return a+tierOf(k)*40+(g&&g.rar?g.rar*15:0)},0)+Object.values(S.skills).reduce((a,b)=>a+b*25,0)}
 
 function streakBefore(d){let n=0,x=addDays(d,-1),F=S.frzUsed||{};while(diff(TS(),x)>=0&&n<400){if(isRest(x)){x=addDays(x,-1);continue}if(cleared(x))n++;else if(!F[x])break;x=addDays(x,-1)}return n}
+const FRZ_MIN=3;// 連續 3 天以上才值得用護符，太短就留著
+const pendY=()=>{const y=addDays(today(),-1);return !isRest(y)&&diff(TS(),y)>=0&&!cleared(y)&&!(S.frzUsed||{})[y]&&!(S.lastClosed>=y)?y:null};
+// v73：之前護符會為了只有 1～2 天的連續碎掉，這些退回來
+function frzRefund(){if(S.frzFix1)return;S.frzFix1=1;const F=S.frzUsed||{},ds=Object.keys(F).sort();let n=0;
+ for(const d of ds){if(streakBefore(d)<FRZ_MIN){delete F[d];n++}}
+ if(!n)return;const back=Math.min(n,Math.max(0,FRZ_MAX-(S.frz||0))),g=(n-back)*FRZ_G;S.frz=(S.frz||0)+back;S.gold+=g;
+ jlog('🧊',`系統修正：${n} 個護符被用在太短的連續上，退回 ${back} 個護符${g?`＋${g}G`:''}`);
+ setTimeout(()=>notice('🧊','護符退回',`之前有 ${n} 個護符被用來保護只有 1 天的連續，太浪費了。<br>已退回 ${back} 個護符${g?`，多的換成 ${g}G`:''}。<br>以後連續 3 天以上才會用護符。`,'cyan'),900)}
 function closeDays(){const t=today();let d=S.lastClosed?addDays(S.lastClosed,1):S.start;let n=0;
  while(diff(d,t)>1&&n<500){
-  if(!isRest(d)&&!cleared(d)&&diff(TS(),d)>=0&&!(S.frzUsed||{})[d]&&(S.frz||0)>0&&streakBefore(d)>0){S.frz--;S.frzUsed=S.frzUsed||{};S.frzUsed[d]=1;jlog('🧊',`${d.slice(5).replace('-','/')} 沒通關，連續護符替你擋下了`);const md=d.slice(5).replace('-','/');setTimeout(()=>notice('🧊','連續護符生效',`${md} 沒通關，護符碎了，但 🔥 連續沒有斷。<br>剩 ${S.frz} 個護符${S.frz?'':'，商店 → 魔法可以補'}。`,'cyan'),600)}
+  if(!isRest(d)&&!cleared(d)&&diff(TS(),d)>=0&&!(S.frzUsed||{})[d]&&(S.frz||0)>0&&streakBefore(d)>=FRZ_MIN){S.frz--;S.frzUsed=S.frzUsed||{};S.frzUsed[d]=1;jlog('🧊',`${d.slice(5).replace('-','/')} 沒通關，連續護符替你擋下了`);const md=d.slice(5).replace('-','/');setTimeout(()=>notice('🧊','連續護符生效',`${md} 沒通關，護符碎了，但 🔥 連續沒有斷。<br>剩 ${S.frz} 個護符${S.frz?'':'，商店 → 魔法可以補'}。`,'cyan'),600)}
   if(!isRest(d)&&!cleared(d)&&S.hard&&pendingPen().length<3){
    S.gold=Math.max(0,S.gold-50);sfx('bad');
    S.penalties.push({id:uid(),date:d,text:PENALTY[Math.floor(Math.random()*PENALTY.length)],done:false});jlog('⚠️',`${d.slice(5).replace('-','/')} 沒通關，被罰 50G，懲罰任務：${S.penalties[S.penalties.length-1].text}`);
@@ -1380,10 +1388,10 @@ const PETS={dragon:{n:'炎龍',stat:'STR',c:'#fb923c',ic:['salamander','wyvern',
 const PSTAGE=[0,3,10,25,50],PMOOD=[['虛弱','😵'],['難過','😢'],['普通','🙂'],['開心','😆']];
 function petInit(){if(!S.pet)S.pet={born:S.start,max:0,sp:null}}
 function petCalc(){const P=S.pet;if(!P)return null;const t=today(),y=addDays(t,-1);let b=0,d=P.born,n=0;
- while(d<y&&n<3000){if(dayOK(d))b++;else if(!isRest(d))b=Math.max(0,b-2);d=addDays(d,1);n++}
+ const FU=S.frzUsed||{};while(d<y&&n<3000){if(dayOK(d))b++;else if(!isRest(d)&&!FU[d])b=Math.max(0,b-2);d=addDays(d,1);n++}// 護符擋下的日子，寵物也不扣
  if(P.born<=y&&dayOK(y))b++;if(P.born<=t&&dayOK(t))b++;
  let st=0;PSTAGE.forEach((x,i)=>{if(b>=x)st=i});const stage=Math.max(st,P.max||0);
- const c=dd=>P.born<=dd&&(cleared(dd)||isRest(dd)),y2=addDays(t,-2);let mood=2;
+ const c=dd=>P.born<=dd&&(cleared(dd)||isRest(dd)||!!(S.frzUsed||{})[dd]),y2=addDays(t,-2);let mood=2;
  if(dayOK(t))mood=3;else if(P.born<=y2&&!c(y)&&!c(y2))mood=0;else if(P.born<=y&&!c(y))mood=1;
  return{b,st,stage,mood,next:PSTAGE[stage+1],prev:PSTAGE[stage]}}
 const petBuff=()=>{const P=S.pet,c=P&&P.sp&&petCalc();return c&&c.stage>=1&&c.mood>0?.05*c.stage:0};
@@ -1844,7 +1852,8 @@ function vToday0(){const t=today(),y=addDays(t,-1),D=viewY?y:t,dn=diff(S.start,t
  let h=`<div class="panel sys"><div class="ptitle">[RESET PROGRAM]<span>${dn>PROG?'第 '+Math.ceil(dn/PROG)+' 輪':dn<=0?'新手村・暖身週':PROG+' 天計畫'}</span></div>
  <div class="day"><div class="big">${dn<=0?`暖身<small> 還有 ${1-dn} 天</small>`:`DAY ${dn>PROG?((dn-1)%PROG)+1:dn}<small> / ${PROG}</small>`}</div><div class="grow"></div><div style="text-align:right"><div style="font:800 24px var(--mono);color:${dc>=nd?'var(--cyan)':'var(--text)'}">${isRest(D)?'休':dc+'/'+act.length}</div><div class="muted">${isRest(D)?'週末':'達標需 '+nd}</div></div></div>
  <div class="bar" style="margin-top:10px"><i style="width:${nd?Math.min(100,dc/nd*100):100}%"></i></div>
- <div class="chips"><span class="chip hot">🔥 連續 ${st} 天${dn<=0?'・暖身':''}</span><span class="chip">📅 簽到 ${S.login.streak||0} 天</span>${(m=>`<button class="chip" data-gomap="1" style="color:${REGIONS[m.r].c};border-color:${REGIONS[m.r].c}55">🗺️ ${REGIONS[m.r].n}・第 ${m.step} 步</button>`)(mapInfo())}${season()?`<span class="chip" style="color:var(--gold);border-color:#5a4a18">${season()[2]} ${season()[3]}</span>`:''}${buffOn('x')||buffOn('crit')?`<span class="chip" style="color:var(--cyan)">${esc(S.buff.n)}</span>`:''}${S.chal&&S.chal.d===t&&!S.chal.paid?`<span class="chip" style="color:#e6d5b0;border-color:#5a4a30">📜 委託：${esc((QUESTS.find(x=>x.id===S.chal.q)||{}).name||'')}精英</span>`:''}${!(S.diary&&S.diary[t]&&(S.diary[t].text||'').trim())&&new Date().getHours()>=18&&!viewY?'<button class="chip" data-gotab="log" onclick="S.jday=null" style="color:#e6d5b0;border-color:#5a4a30">✎ 今天還沒寫日誌</button>':''}${yMissed()&&!cleared(t)?'<span class="chip" style="color:var(--gold);border-color:#5a4a18">⚠️ 昨天沒過，今天別再錯過</span>':''}${S.hard?'<span class="chip" style="color:var(--red);border-color:#552030">😈 硬核</span>':''}</div>
+ <div class="chips"><span class="chip hot">🔥 連續 ${st} 天${dn<=0?'・暖身':''}${st>0&&pendY()&&!viewY?'・待確認':''}</span><span class="chip">📅 簽到 ${S.login.streak||0} 天</span>${(m=>`<button class="chip" data-gomap="1" style="color:${REGIONS[m.r].c};border-color:${REGIONS[m.r].c}55">🗺️ ${REGIONS[m.r].n}・第 ${m.step} 步</button>`)(mapInfo())}${season()?`<span class="chip" style="color:var(--gold);border-color:#5a4a18">${season()[2]} ${season()[3]}</span>`:''}${buffOn('x')||buffOn('crit')?`<span class="chip" style="color:var(--cyan)">${esc(S.buff.n)}</span>`:''}${S.chal&&S.chal.d===t&&!S.chal.paid?`<span class="chip" style="color:#e6d5b0;border-color:#5a4a30">📜 委託：${esc((QUESTS.find(x=>x.id===S.chal.q)||{}).name||'')}精英</span>`:''}${!(S.diary&&S.diary[t]&&(S.diary[t].text||'').trim())&&new Date().getHours()>=18&&!viewY?'<button class="chip" data-gotab="log" onclick="S.jday=null" style="color:#e6d5b0;border-color:#5a4a30">✎ 今天還沒寫日誌</button>':''}${(y=>y&&!viewY?`<button class="chip" data-day="y" style="color:var(--gold);border-color:#5a4a18">⏳ 昨天差 ${need(y)-doneCount(y)} 項・今天內可補登</button>`:'')(pendY())}${S.hard?'<span class="chip" style="color:var(--red);border-color:#552030">😈 硬核</span>':''}</div>
+ ${(y=>y&&!viewY&&st>0?`<p class="muted" style="font-size:12px;line-height:1.6;margin:6px 0 0">昨天還沒結算：今天補登到 ${need(y)} 項就算通關。沒補的話明天結算，${streakBefore(y)>=FRZ_MIN&&(S.frz||0)>0?'會自動用 1 個護符保住連續':streakBefore(y)>=FRZ_MIN?'連續會歸零（沒有護符了）':'連續會歸零（連續不到 3 天，護符先留著不用）'}。</p>`:'')(pendY())}
  ${dn<=0?`<p class="quote" style="color:var(--gold)">新手村暖身週：任務照做、XP 照拿，不算連續和主線。週一正式 DAY 1</p>`:`<button class="petline" data-pet="1"><span class="petmini">${petSvg(52)}</span><span class="bubble">${esc((h=>h>=1&&h<4)(new Date().getHours())?npcLine():petLine()||npcLine())}</span></button>`}</div>`+(viewY?'':encCard());
  const pp=pendingPen();
  if(pp.length)h+=`<div class="panel pen"><div class="ptitle">[懲罰任務]<span>完成前商店鎖定</span></div>${pp.map(p=>`<button class="q" data-pen="${p.id}"><span class="box"></span><span class="nm">${esc(p.text)}<div class="muted">${p.date.slice(5)} 失敗的代價</div></span></button>`).join('')}</div>`;
@@ -2132,7 +2141,7 @@ if(S.bossKills===undefined)S.bossKills=0;S.chap=S.chap||{};if(S.boss.week&&S.cha
 {const ON=['怠惰之王','無限滑動獸','拖延巨像','宵夜惡龍','熬夜幽靈','藉口魔偶','沙發吸血鬼'],MN=['墮夢君主','藍屏巨蛇','明日巨像','暴食炎龍','不眠亡靈','千面傀儡師','沙發伯爵'];
  for(const k in S.chap){const v=S.chap[k];if(typeof v==='string'){let i=ON.indexOf(v);if(i<0)i=MN.indexOf(v);if(i<0)i=BOSS.findIndex(b=>b.n===v);S.chap[k]=i<0?null:i}}
  if(!S.jnameFix){(S.journal||[]).forEach(e=>{if(e.type==='user')return;[ON,MN].forEach(L=>L.forEach((n,i)=>{e.text=e.text.split(n).join(BOSS[i].n)}))});S.jnameFix=1}}
-dun();migrateDiary();petInit();pruneLootKeys();closeDays();bossInfo();checkAch();save();render();updBadge();
+dun();migrateDiary();petInit();pruneLootKeys();frzRefund();closeDays();bossInfo();checkAch();save();render();updBadge();
 try{if('serviceWorker'in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 function boot(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  {const h=new Date().getHours();if(h>=1&&h<4&&S.seen){const f=setEgg('owl');setTimeout(()=>{fxSound('alarm');haptic(3);notice('🦉','[系統] 偵測到熬夜',`現在 ${new Date().getHours()} 點了。睡覺也是任務。<br>${f?'（隱藏成就「夜貓子」解鎖……但這不是好事）<br>':''}${S.pet&&S.pet.sp?esc(petName())+'已經睡著了，':''}放下手機，明天再戰。`,'red')},2500);checkAch()}
