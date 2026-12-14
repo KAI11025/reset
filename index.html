@@ -454,7 +454,7 @@ const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/10
 
 
 
-const VER='v74・12/14 15:40';
+const VER='v75・12/14 15:50';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -1917,7 +1917,8 @@ function vBattle0(){const b=bossInfo(),D=dun(),m=minionOf(D.floor),fd=isFightDay
  <div class="mats">${Object.entries(MATS).map(([k,v])=>`<div><span>${v[0]}</span><b>${S.mats[k]||0}</b><small>${v[1]}</small></div>`).join('')}</div></div>`;
  const tm=S.timer;
  const wk=focusMin(0,7);
- h+=`<div class="panel sys"><div class="ptitle">[專注討伐]<span>本週 ${fmtHM(wk)}</span></div>`;
+ if(!tm&&!S.brk&&!S.focusOpen)return h+`<button class="panel sys" data-fopen="1" style="width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;cursor:pointer"><span class="ptitle" style="margin:0">[專注討伐]</span><span class="muted">本週 ${fmtHM(wk)}　展開 ▸</span></button>`;
+ h+=`<div class="panel sys"><div class="ptitle">[專注討伐]<span>本週 ${fmtHM(wk)}${!tm&&!S.brk?'　<a data-fopen="0" style="color:var(--cyan)">收起</a>':''}</span></div>`;
  if(tm){const fc=FCATS[tm.cat||'study'];h+=`<div class="ftimer ftimer2"><div>${focusStage(D.floor,STATS[fc[2]].c)}</div><div><div class="muted sm">${fc[0]} ${fc[1]}・${fmtF(tm.min)}</div><div class="timer" id="tmr">--:--</div></div></div><button class="btn red" id="giveup" style="width:100%">🏃 逃跑</button>`}
  else{if(S.brk)h+=`<div class="brk"><span>☕ 休息中</span><b id="btmr">--:--</b><button class="btn sm" id="brkEnd">結束休息</button></div>`;h+=`<div class="fcats">${Object.entries(FCATS).map(([k,v])=>`<button class="${fcat===k?'on':''}" data-fcat="${k}"><span>${v[0]}</span>${v[1]}${v[2]===m.w?'<i>弱點</i>':''}</button>`).join('')}</div>
  <div class="fset" style="margin-top:14px"><button class="fstep" data-fstep="-5">−</button><div class="fval"><b id="fminv">${fmtF(S.fmin||25)}</b></div><button class="fstep" data-fstep="5">＋</button></div>
@@ -2022,7 +2023,7 @@ let jDraft='',xDraft='';
 function render(){const se=season();document.body.classList.toggle('snow',!!(se&&se[5]==='snow'));header();$('#view').innerHTML=VIEWS[tab]();if(tab==='log')bindBook();if(tab==='set')photoBundle().then(b=>{window.__pb=b}).catch(()=>{});brkTick();const ta=$('#jtxt');if(ta){ta.value=jDraft;ta.oninput=()=>{jDraft=ta.value}}const xt=$('#xtxt');if(xt){xt.value=xDraft;xt.oninput=()=>{xDraft=xt.value}}tick()}
 
 /* ---------- 事件 ---------- */
-$('#view').addEventListener('click',e=>{const el=e.target.closest('[data-sp],[data-rep],[data-stab],[data-tt],[data-todo],[data-tdel],[data-mon],[data-item],[data-pet],[data-gomap],[data-bt],[data-region],[data-salv],[data-poke],[data-ver],[data-enc],[data-title],[data-dnav],[data-ph],[data-dgo],[data-gotab],[data-jt],[data-jedit],[data-fstep],[data-fcat],[data-spell],[data-xdel],[data-mood],[data-jf],[data-jdel],[data-info],[data-q],[data-side],[data-day],[data-shift],[data-pen],[data-focus],[data-gear],[data-eq],[data-skill],button[id]');if(!el||el.disabled)return;const d=el.dataset;
+$('#view').addEventListener('click',e=>{const el=e.target.closest('[data-fopen],[data-sp],[data-rep],[data-stab],[data-tt],[data-todo],[data-tdel],[data-mon],[data-item],[data-pet],[data-gomap],[data-bt],[data-region],[data-salv],[data-poke],[data-ver],[data-enc],[data-title],[data-dnav],[data-ph],[data-dgo],[data-gotab],[data-jt],[data-jedit],[data-fstep],[data-fcat],[data-spell],[data-xdel],[data-mood],[data-jf],[data-jdel],[data-info],[data-q],[data-side],[data-day],[data-shift],[data-pen],[data-focus],[data-gear],[data-eq],[data-skill],button[id]');if(!el||el.disabled)return;const d=el.dataset;
  const D=viewY?addDays(today(),-1):today();
  if(d.sp!=null){setPg=d.sp;window.scrollTo(0,0);return render()}
  if(d.rep!=null){const r=(S.reports||[])[+d.rep];return r&&modal(repHtml(r),[['關閉','btn pri']])}
@@ -2064,6 +2065,7 @@ $('#view').addEventListener('click',e=>{const el=e.target.closest('[data-sp],[da
  if(d.eq){const g=gearById(d.eq);if(!g||!S.gear.own.includes(d.eq))return;S.gear.eq[g.slot]=d.eq;sfx('tap');return after()}
  if(d.skill)return buySkill(d.skill);
  if(d.pen){const p=S.penalties.find(x=>x.id===d.pen);return modal(`<h2>[懲罰任務]</h2><div class="bigt">${esc(p.text)}</div><p class="muted">誠實點，真的做完了？</p>`,[['還沒','btn'],['做完了','btn red',()=>{p.done=true;jlog('✅',`完成懲罰任務：${p.text}`);toast('<b>[系統]</b> 懲罰解除，商店開放');after()}]])}
+ if(d.fopen!=null){S.focusOpen=d.fopen==='1';save();return render()}
  if(d.fcat){S.fcat=d.fcat;save();document.querySelectorAll('[data-fcat]').forEach(b=>b.classList.toggle('on',b.dataset.fcat===S.fcat));return fUpd()}
  if(d.fstep){S.fmin=Math.max(5,Math.min(180,(S.fmin||25)+(+d.fstep)));save();return fUpd()}
  if(d.focus){const fc=S.fcat||'study',mn=d.focus==='go'?(S.fmin||25):+d.focus;if(S.brk){S.brk=null;timerCancel()}S.timer={end:Date.now()+mn*6e4,min:mn,cat:fc};save();timerPush('focus',S.timer.end,mn,fc);toast(`<b>[專注討伐]</b> 開始 ${fmtF(S.timer.min)}`);return render()}
