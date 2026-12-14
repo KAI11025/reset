@@ -454,7 +454,7 @@ const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/10
 
 
 
-const VER='v73・12/14 02:00';
+const VER='v74・12/14 15:40';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -659,7 +659,8 @@ const isRest=d=>{const w=parse(d).getDay();return w===0||w===6};
 const restOK=d=>isRest(d)&&!!(S.log[d]&&(S.log[d].extra||[]).length);
 const dayOK=d=>cleared(d)||restOK(d);
 const actives=d=>QUESTS.filter(q=>(!isRest(d)||q.always)&&activeOn(q,d));
-const need=d=>Math.ceil(actives(d).length*(isShift(d)?0.65:0.75));
+// 12/14 依實際紀錄調低：平日 60%、有班 50%（原本 75%／65%，兩週只通關 1 天）
+const need=d=>Math.ceil(actives(d).length*(isShift(d)?0.5:0.6));
 const doneCount=d=>{const L=S.log[d];return L&&L.done?actives(d).filter(q=>L.done[q.id]).length:0};
 const cleared=d=>!isRest(d)&&doneCount(d)>=need(d);
 const sidesOf=d=>{const n=dayNum(d),C=Math.floor(SIDE.length/3),perm=shuffleSeed(SIDE.length,'side'+Math.floor(n/C)),k=((n%C)+C)%C;return[0,1,2].map(j=>perm[k*3+j])};
