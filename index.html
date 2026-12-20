@@ -457,7 +457,7 @@ const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/10
 
 
 
-const VER='v78・12/20 11:00';
+const VER='v79・12/20 11:30';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -1038,7 +1038,8 @@ async function chainKick(){if(!S.ghTok||!S.pushCfg)return;if(S.chainT&&Date.now(
 function espLast(){let b='';for(const d in S.log||{}){const L=S.log[d];if(L&&L.done&&L.done.esp&&d>b)b=d}return b}
 // 桌面小工具用的公開狀態：只有數字和任務名稱，不含日記、心情、戒菸、最重要的一件事
 const W_HIDE=['nosmoke'];
-function wStatus(){const t=today(),day=d=>{const a=actives(d).filter(q=>!W_HIDE.includes(q.id)),L=S.log[d]||{};return{d,rest:isRest(d),need:need(d),total:actives(d).length,done:doneCount(d),left:a.filter(q=>!(L.done&&L.done[q.id])).map(q=>q.name)}};
+const WSHORT={med:'冥想',woop:'今天的一件事',esp:'西文',study:'讀書',train:'身體修練',screen:'娛樂螢幕',nophone:'上床不滑手機',water:'喝水',review:'睡前復盤',weekly:'每週回顧'};
+function wStatus(){const t=today(),day=d=>{const a=actives(d).filter(q=>!W_HIDE.includes(q.id)),L=S.log[d]||{};return{d,rest:isRest(d),need:need(d),total:actives(d).length,done:doneCount(d),left:a.filter(q=>!(L.done&&L.done[q.id])).map(q=>[WSHORT[q.id]||q.name,(STATS[q.stat]||{}).n||''])}};
  const w=[];for(let i=0;i<7;i++)w.push(day(addDays(t,i)));const y=addDays(t,-1);
  return JSON.stringify({v:1,today:t,streak:streak(),best:S.best||0,cleared:cleared(t),ymiss:!!pendY(),ymissN:pendY()?need(y)-doneCount(y):0,lv:lvInfo(S.xp).lv,days:w})}
 const wSig=()=>{try{const o=JSON.parse(wStatus());return JSON.stringify([o.today,o.streak,o.cleared,o.ymissN,o.days[0].done,o.days[0].left])}catch(e){return''}};
