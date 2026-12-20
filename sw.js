@@ -1,5 +1,5 @@
 // 離線快取：每次都先拿網路最新版（不吃瀏覽器快取），沒網路才用快取
-const C='reset-v75';
+const C='reset-v76';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.json','icon.png'])));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
@@ -22,7 +22,7 @@ function compose(type,st,d){d=d||{};
  if(type==='tick')return['⏰ 計時通知接通了','之後專注、休息時間到，鎖著螢幕也會叫你。'];
  if(type==='focus'){const M2=st&&st.minion||'魔物',c=FCN[d.cat]||'專注';return pick([[`⏰ ${c} ${d.min} 分鐘完成`,`斬擊命中「${M2}」！回來領獎勵，然後休息 5 分鐘。`],['⚔️ 專注討伐成功',`${d.min} 分鐘的${c}撐完了。站起來動一動、喝口水。`],[`🔔 時間到，可以休息了`,`${c} ${d.min} 分鐘完成。打開 RESET 收下戰利品。`]])}
  if(type==='break')return pick([['☕ 休息結束','回來再戰一場？'],['⚔️ 休息時間到',`${st&&st.minion||'魔物'}還在地城等你。`]]);
- const fresh=st&&st.d===dayKey(st.ds),yest=st&&st.d===dayKey(st.ds,-1),wdOf=k=>new Date(k+'T12:00:00').getDay(),REST=[0,6].includes(wdOf(dayKey(st?st.ds:0))),yRest=[0,6].includes(wdOf(dayKey(st?st.ds:0,-1)));
+ const fresh=st&&st.d===dayKey(st.ds),yest=st&&st.d===dayKey(st.ds,-1),wdOf=k=>new Date(k+'T12:00:00').getDay(),REST=[0,6].includes(wdOf(dayKey(st?st.ds:0)))||!!(fresh&&st.rest)||!!(st&&(st.offs||[]).includes(dayKey(st.ds))),yRest=[0,6].includes(wdOf(dayKey(st?st.ds:0,-1)));
  if(type==='evening')type='afternoon';
  const R=st&&st.region||'晨曦之村',M=st&&st.minion||'魔物',B=st&&st.bossName||'Boss',pet=st&&st.pet||'',n=st?Math.max(0,st.need-st.done):0,q=(st&&st.quick)||[],qs=q.slice(0,Math.max(1,Math.min(n,3))),sk=st&&st.streak||0,q0=q[0]||'冥想 1 分鐘',hr=new Date().getHours();
  // 週末休息日：不催任務
@@ -31,6 +31,8 @@ function compose(type,st,d){d=d||{};
   if(type==='afternoon')return st&&st.boss?pick([[`⚔️ ${B}在等你`,'週末限定的決戰，打完再繼續放假。'],['🐉 Boss 戰開放中','這週的努力會變成蓄力一擊。']]):pick([['🏖️ 週末進行中','有做什麼值得記的？運動、讀書、陪家人都算，回報主線就前進一步。'],['🗺️ 主線小提醒','週末回報一件事，地圖也會往前走。']]);
   return rp?pick([['🌙 週末辛苦了','回報收到了。早點睡，週一見。'],['💤 收工','上床就別滑手機了，好好睡。']]):pick([['📝 今天做了什麼？','寫一句週末回報，公會長週一會看，有機會加分。'],['🌙 睡前回報','一件就好：今天做了什麼讓你覺得充實？']]);
  }
+ // 今天最重要的一件事：下午提醒一次
+ if(type==='afternoon'&&fresh&&st.mit)return pick([['🎯 今天最重要的一件事',`「${st.mit}」做了嗎？做完回來打勾 +20 XP。`],['🎯 別忘了這件',`「${st.mit}」，先做它，其他的再說。`]]);
  // 新手村暖身週：不提 Boss、不提連續
  if(st&&st.warm&&(fresh||yest)){const left=st.warm;
   if(type==='morning')return pick([['🏕️ 新手村的早晨',`暖身週，再 ${left} 天正式出發。今天先熟悉任務：${q0}。`],['📜 村長的叮嚀','「出發前，先把基本功練熟。」今天試著做完一半任務。'],['☀️ 早安，見習勇者',`先拿下第一個：${q0}。暖身週做多少都算經驗。`],pet?[`🥚 ${pet||'蛋'}動了一下`,'通關 3 天就會孵化。']:['🥚 蛋在晃','通關 3 天就會孵化，暖身週也算。']]);

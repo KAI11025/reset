@@ -426,6 +426,8 @@ body.snow::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:
 .lgb{display:flex;flex-direction:column;gap:4px}.lgb div{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:#070c18;border:1px solid var(--line);font-size:14px}.lgb span{font:700 13px var(--mono);color:var(--mute)}.lgb em{font:600 12px var(--mono);font-style:normal;color:var(--mute)}.lgb .up span{color:var(--green,#3ee08f)}.lgb .dn span{color:var(--red)}.lgb .me{border-color:var(--cyan);background:#0b1a2a}.lgb .me b{color:var(--cyan)}
 .gm{margin:10px 0 6px;border:1px solid #3a2f18;background:linear-gradient(180deg,#151008,#0b0906);border-radius:14px;padding:12px 14px}.gmh{display:flex;align-items:center;gap:10px;margin-bottom:8px}.gma{font-size:30px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#2a2112;border:1px solid #5a4a28}.gmh b{color:#e6c88a;font-size:15px}.gmh small{display:block;color:var(--mute);font-size:11px}.gms{white-space:pre-line;line-height:1.85;font-size:15px;color:#efe6d2}.mood-angry{border-color:#6b2333;background:linear-gradient(180deg,#1a0b10,#0c0709)}.mood-angry .gma{background:#3a1218;border-color:#6b2333}.mood-proud .gma,.mood-surprised .gma{box-shadow:0 0 14px #f5c45155}.rpd{margin-top:8px}.rpd summary{cursor:pointer;color:var(--cyan);font-size:13px;padding:4px 0}
 .restb{text-align:center;padding:14px 6px 6px}.restb b{font-size:18px}.restb p{font-size:13px;line-height:1.7;margin:6px 0 0}.heat i.rest{background:#16213a}
+.offg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.offg button{padding:8px 0;border-radius:10px;border:1px solid #243049;background:#0e1626;color:var(--fg);font:600 14px var(--mono);display:flex;flex-direction:column;align-items:center;gap:2px}.offg button small{font:11px sans-serif;color:var(--muted)}.offg button.on{background:#123a3a;border-color:var(--cyan);color:var(--cyan)}.offg button.now{outline:1px dashed #5a6b8c}
+.mit{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;border:1px solid #2a3654;border-radius:12px;background:#0d1524}.mit input{flex:1;background:transparent;border:0;color:var(--fg);font-size:14px;outline:none;min-width:0}.mit span{flex:1;font-size:14px}.mit .lnk{color:var(--muted);font-size:12px;background:none;border:0;padding:0 2px}.mit>button:not(.btn):not(.lnk){width:24px;height:24px;border-radius:7px;border:1.5px solid var(--cyan);background:transparent;color:#061018;font-weight:900;flex:none}.mit.ok>button:not(.lnk){background:var(--cyan)}.mit .lnk{background:transparent!important;color:var(--muted)!important;box-shadow:none!important}.mit.ok span{color:var(--muted);text-decoration:line-through}
 </style>
 </head>
 <body>
@@ -454,7 +456,7 @@ const addSt=(k,v)=>{S.stats[k]=Math.max(0,Math.round(((S.stats[k]||0)+v)*100)/10
 
 
 
-const VER='v75・12/14 15:50';
+const VER='v76・12/20 10:00';
 function TS(){return S.warm0&&S.warm0<S.start?S.warm0:S.start}
 const PROG=100;
 'use strict';
@@ -655,8 +657,25 @@ load();
 const dayLog=d=>{const L=S.log[d]||(S.log[d]={});L.done=L.done||{};L.cnt=L.cnt||{};L.side=L.side||{};L.focus=L.focus||[];return L};
 const isShift=d=>!!S.shift[d];
 const activeOn=(q,d)=>{if(q.end&&d>=q.end)return false;const r=q.old&&d<q.old.until?q.old:q;return!(r.days&&!r.days.includes(parse(d).getDay()))&&!(r.shift==='off'&&isShift(d))&&!(r.shift==='on'&&!isShift(d))};
-const isRest=d=>{const w=parse(d).getDay();return w===0||w===6};
-const restOK=d=>isRest(d)&&!!(S.log[d]&&(S.log[d].extra||[]).length);
+const offDay=d=>!!(S.off&&S.off[d]);
+const isRest=d=>{const w=parse(d).getDay();return w===0||w===6||offDay(d)};
+const OFF_MAX=8;// 每月最多請 8 天（考試週、生病）
+const offUsed=m=>Object.keys(S.off||{}).filter(d=>d.slice(0,7)===m).length;
+function setOff(d,on){S.off=S.off||{};const w=parse(d).getDay();if(w===0||w===6)return false;
+ if(on){if(S.off[d])return true;if(offUsed(d.slice(0,7))>=OFF_MAX){toast(`這個月已經請滿 ${OFF_MAX} 天了`);return false}S.off[d]=1;
+  const F=S.frzUsed||{};if(F[d]){delete F[d];if((S.frz||0)<FRZ_MAX)S.frz=(S.frz||0)+1;else S.gold+=FRZ_G}
+  (S.penalties||[]).filter(p=>p.date===d&&!p.done).forEach(p=>{p.done=true;p.off=1;S.gold+=50});
+  jlog('🏝️',`${d.slice(5).replace('-','/')} 記成請假日`)}
+ else{if(!S.off[d])return true;delete S.off[d];jlog('🏝️',`${d.slice(5).replace('-','/')} 取消請假`)}
+ return true}
+// 好幾天沒打開 → 回來時問要不要補請假
+function offOffer(){const t=today(),A=S.offAsked=S.offAsked||{},c=[];
+ for(let i=10;i>=1;i--){const d=addDays(t,-i);if(diff(S.start,d)<0||isRest(d)||A[d])continue;const L=S.log[d],dp=S.diary&&S.diary[d];
+  if(doneCount(d)===0&&!(L&&(L.extra||[]).length)&&!(dp&&(dp.text||'').trim()))c.push(d)}
+ if(c.length<2)return;c.forEach(d=>A[d]=1);save();const m=t.slice(0,7),left=OFF_MAX-offUsed(m),fm=d=>d.slice(5).replace('-','/')+' 週'+WD[parse(d).getDay()];
+ setTimeout(()=>modal(`<h2>[系統]</h2><div class="bigt" style="text-align:center">🏝️ 這幾天都沒打開 RESET</div><p class="muted" style="text-align:center;line-height:1.7">${c.map(fm).join('、')}<br>如果是考試、生病這類走不開的事，可以記成請假日：<br>不算斷連續、寵物不扣羈絆、Boss 不加懶惰護盾。<br><small>本月還能請 ${left} 天</small></p>`,
+  [['不用，是我偷懶','btn'],['記成請假','btn pri',()=>{let n=0;c.forEach(d=>{if(setOff(d,true))n++});save();render();toast(`<b>已請假 ${n} 天</b>`)}]]),1200)}
+const restOK=d=>isRest(d)&&(!!(S.log[d]&&(S.log[d].extra||[]).length)||((S.diary&&S.diary[d]&&S.diary[d].text)||'').trim().length>=10);// 週末寫日記也算回報
 const dayOK=d=>cleared(d)||restOK(d);
 const actives=d=>QUESTS.filter(q=>(!isRest(d)||q.always)&&activeOn(q,d));
 // 12/14 依實際紀錄調低：平日 60%、有班 50%（原本 75%／65%，兩週只通關 1 天）
@@ -712,7 +731,7 @@ function bossLost(p,now){const B=BOSS[p.idx];let msg;const eq=['weapon','armor',
  else{const gl=Math.min(300,Math.round(S.gold*.3));S.gold-=gl;jlog('☠️',`敗給 ${B.n}，被搶走 ${gl} G`);msg=`被搶走 <span class="gold">${gl} G</span>。<br>這週牠會再來，難度不變。`}
  const plain=msg.split('<br>')[0].replace(/<[^>]+>/g,'');if(now)return plain;
  S.pendingMsg=`<h2>[敗北]</h2><div style="text-align:center">${bossSvg(p.idx,p.tier,170)}</div><div class="bigt" style="color:var(--red);text-align:center">上週沒有挑戰 ${B.n}</div><p class="muted" style="text-align:center;line-height:1.7">週末沒去決戰，算棄權。<br>${msg}</p>`;return plain}
-function lazyOf(wk){const t=today();if(diff(S.start,wk)<0)return{r:1,s:0,n:0};let a=0,d=0,n=0;for(let i=0;i<5;i++){const x=addDays(wk,i);if(x>=t)break;n++;a+=actives(x).length;d+=doneCount(x)}const r=a?d/a:1;return{r,s:n?Math.max(0,.5-r):0,n}}
+function lazyOf(wk){const t=today();if(diff(S.start,wk)<0)return{r:1,s:0,n:0};let a=0,d=0,n=0;for(let i=0;i<5;i++){const x=addDays(wk,i);if(x>=t)break;if(isRest(x))continue;n++;a+=actives(x).length;d+=doneCount(x)}const r=a?d/a:1;return{r,s:n?Math.max(0,.5-r):0,n}}
 function bossInfo(){const wk=weekKey(today());
  if(S.boss.idx===undefined)S.boss.idx=((Math.round(dayNum(S.boss.week||wk)/7)%7)+7)%7;
  if(S.boss.week!==wk){const p=S.boss,nb=(idx,tier,re)=>{S.boss={week:wk,idx,tier,dmg:0,dead:false,fought:false,rematch:!!re};S.chap=S.chap||{};S.chap[wk]=idx};if(p.week&&p.idx!==undefined)weekReport(p);
@@ -1016,7 +1035,7 @@ async function unseal(env){const k=await aiKey(),pt=await crypto.subtle.decrypt(
 function aiData(N){const t=today(),n=Math.max(1,Math.min(N||45,diff(TS(),t)+1)),li=lvInfo(S.xp),days=[];
  for(let i=n-1;i>=0;i--){const d=addDays(t,-i),L=S.log[d]||{},act=actives(d),dp=S.diary&&S.diary[d];
   days.push({d,wd:WD[parse(d).getDay()],warm:d<S.start,shift:isShift(d),done:act.filter(q=>L.done&&L.done[q.id]).map(q=>q.id),miss:act.filter(q=>!(L.done&&L.done[q.id])).map(q=>q.id),need:need(d),cleared:cleared(d),
-   rest:isRest(d),reports:(L.extra||[]).map(e=>e.text),focus:(L.focus||[]).reduce((a,f)=>a+(f.min||0),0),body:bodyTotal(d),scr:L.scr!=null?L.scr:null,mood:dp&&dp.mood!=null?dp.mood+1:null,diary:S.aiDiary!==false&&dp&&(dp.text||'').trim()?dp.text.trim():null})}
+   rest:isRest(d),off:offDay(d),mit:L.mit?{t:L.mit.t,done:!!L.mit.done}:null,reports:(L.extra||[]).map(e=>e.text),focus:(L.focus||[]).reduce((a,f)=>a+(f.min||0),0),body:bodyTotal(d),scr:L.scr!=null?L.scr:null,mood:dp&&dp.mood!=null?dp.mood+1:null,diary:S.aiDiary!==false&&dp&&(dp.text||'').trim()?dp.text.trim():null})}
  return{v:1,at:new Date().toISOString(),today:t,start:S.start,warm0:S.warm0||null,dayNo:diff(S.start,t)+1,lv:li.lv,xp:S.xp,gold:S.gold,streak:streak(),best:S.best||0,cls:S.cls||null,stats:S.stats,bossKills:S.bossKills||0,
   quests:QUESTS.map(q=>({id:q.id,name:q.name,stat:q.stat})),todos:(S.todos||[]).map(x=>({tx:x.tx||x.t||x.text,wk:x.wk,d:x.d||null,done:!!x.done})),
   events:(S.journal||[]).filter(e=>e.type!=='user'&&diff(e.d,t)<35).slice(0,40).map(e=>e.d+' '+e.text),days}}
@@ -1097,7 +1116,7 @@ function dimMul(D,stat){const n=(dayLog(D).extra||[]).filter(e=>e.stat===stat).l
 const xcapOf=d=>isRest(d)?100:XCAP;
 const extraUsed=t=>(dayLog(t).extra||[]).reduce((a,e)=>a+(e.base||0),0);
 function vExtra(D){const L=dayLog(D),X=L.extra||[],left=Math.max(0,xcapOf(D)-extraUsed(D)),R=isRest(D);
- let h=`<div class="panel ${R?'sys':''}"><div class="ptitle" style="color:var(--green)">[${R?'週末回報':'額外修練'}]<span>今天還能加 ${left} 基礎分</span></div>${R?'<p class="muted" style="margin:-4px 0 8px;font-size:12px;line-height:1.6">週末不用做任務。做了什麼想記的就寫下來：運動、讀書、陪家人、整理房間都算。有回報的日子主線也會前進一步，公會長週一也會看。</p>':''}
+ let h=`<div class="panel ${R?'sys':''}"><div class="ptitle" style="color:var(--green)">[${R?(offDay(D)?'請假日回報':'週末回報'):'額外修練'}]<span>今天還能加 ${left} 基礎分</span></div>${R?'<p class="muted" style="margin:-4px 0 8px;font-size:12px;line-height:1.6">週末不用做任務。做了什麼想記的就寫下來：運動、讀書、陪家人、整理房間都算。有回報的日子主線也會前進一步，公會長週一也會看。</p>':''}
  <div class="row"><input id="xtxt" placeholder="做了什麼？例：晨跑 5 公里、閱讀 30 分鐘" style="flex:1"><button class="btn sm cy" id="xJudge">判定</button></div>`;
  if(X.length)h+=X.map((e,i)=>`<div class="item"><span class="nm">${esc(e.text)}<div class="muted" style="font-size:12px">${STATS[e.stat].n}・${esc(e.why)}</div></span><span class="xp" style="color:var(--green)">${e.r?'+'+e.r.xp:'+0'}</span><button class="jdel" data-xdel="${i}">✕</button></div>`).join('');
  return h+'</div>'}
@@ -1605,7 +1624,7 @@ var stT=null;
 const QUICK={med:'冥想 1 分鐘',esp:'西文 5 分鐘',study:'讀書 10 分鐘',train:'散步或伸展 30 分鐘',woop:'寫今天的 1 件事',review:'復盤寫 1 行',nophone:'手機拿出房間',weekly:'每週回顧'};
 function pushStatus(){clearTimeout(stT);stT=setTimeout(()=>{try{const t=today(),act=actives(t),L=S.log[t],miss=act.filter(q=>!(L&&L.done&&L.done[q.id])),c=S.pet&&petCalc(),hatched=!!(S.pet&&S.pet.sp&&c&&c.stage>=1),m=mapInfo(),sk=streak(),b=bossInfo(),wd=parse(t).getDay();
  const order=['med','esp','woop','review','study','train','nophone','weekly'],quick=miss.filter(q=>QUICK[q.id]).sort((x,y)=>order.indexOf(x.id)-order.indexOf(y.id)).map(q=>QUICK[q.id]);
- metaPut('status',{d:t,ds:S.dayStart||0,left:[...new Set(miss.map(q=>QSHORT[q.group||q.id]||q.gname||q.name))],quick,rest:isRest(t),total:act.length,done:doneCount(t),need:need(t),cleared:cleared(t),reported:restOK(t),streak:sk,ym:yMissed(),ms:STREAK_MS.find(x=>x>sk)||null,
+ metaPut('status',{d:t,ds:S.dayStart||0,left:[...new Set(miss.map(q=>QSHORT[q.group||q.id]||q.gname||q.name))],quick,rest:isRest(t),offs:Object.keys(S.off||{}).filter(d=>d>=t).slice(0,20),mit:(S.log[t]&&S.log[t].mit&&!S.log[t].mit.done)?S.log[t].mit.t:null,total:act.length,done:doneCount(t),need:need(t),cleared:cleared(t),reported:restOK(t),streak:sk,ym:yMissed(),ms:STREAK_MS.find(x=>x>sk)||null,
   pet:hatched?petName():'',weak:hatched&&c.mood===0,egg:S.pet&&!hatched?Math.max(0,PSTAGE[1]-c.b):null,mapLeft:m.left,mapNext:m.nx?m.nx.n:'塔頂',
   due:(S.todos||[]).filter(x=>!x.done&&x.d&&x.d<=t).map(x=>x.t),todos:(S.todos||[]).filter(x=>!x.done).map(x=>({t:x.t,d:todoD(x)})),warm:diff(S.start,t)<0?diff(t,S.start):0,boss:diff(S.start,t)>=0&&(wd===0||wd===6)&&!S.boss.dead&&!S.boss.fought,bossName:b&&b.name,region:REGIONS[m.r].n,minion:minionOf(dun().floor).n,diary:!!(S.diary&&S.diary[t]&&(S.diary[t].text||'').trim()),at:Date.now()})}catch(e){}},600)}
 const pushOK=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
@@ -1851,9 +1870,10 @@ function vToday(){const tt=S.ttab||'day';return tSeg()+(tt==='week'?vWeek():tt==
 function vToday0(){const t=today(),y=addDays(t,-1),D=viewY?y:t,dn=diff(S.start,t)+1,st=streak(),L=dayLog(D),dc=doneCount(D),nd=need(D),act=actives(D);
  const q=QUOTES[((dayNum(t)%QUOTES.length)+QUOTES.length)%QUOTES.length];
  let h=`<div class="panel sys"><div class="ptitle">[RESET PROGRAM]<span>${dn>PROG?'第 '+Math.ceil(dn/PROG)+' 輪':dn<=0?'新手村・暖身週':PROG+' 天計畫'}</span></div>
- <div class="day"><div class="big">${dn<=0?`暖身<small> 還有 ${1-dn} 天</small>`:`DAY ${dn>PROG?((dn-1)%PROG)+1:dn}<small> / ${PROG}</small>`}</div><div class="grow"></div><div style="text-align:right"><div style="font:800 24px var(--mono);color:${dc>=nd?'var(--cyan)':'var(--text)'}">${isRest(D)?'休':dc+'/'+act.length}</div><div class="muted">${isRest(D)?'週末':'達標需 '+nd}</div></div></div>
+ <div class="day"><div class="big">${dn<=0?`暖身<small> 還有 ${1-dn} 天</small>`:`DAY ${dn>PROG?((dn-1)%PROG)+1:dn}<small> / ${PROG}</small>`}</div><div class="grow"></div><div style="text-align:right"><div style="font:800 24px var(--mono);color:${dc>=nd?'var(--cyan)':'var(--text)'}">${isRest(D)?'休':dc+'/'+act.length}</div><div class="muted">${isRest(D)?(offDay(D)?'請假':'週末'):'達標需 '+nd}</div></div></div>
  <div class="bar" style="margin-top:10px"><i style="width:${nd?Math.min(100,dc/nd*100):100}%"></i></div>
  <div class="chips"><span class="chip hot">🔥 連續 ${st} 天${dn<=0?'・暖身':''}${st>0&&pendY()&&!viewY?'・待確認':''}</span><span class="chip">📅 簽到 ${S.login.streak||0} 天</span>${(m=>`<button class="chip" data-gomap="1" style="color:${REGIONS[m.r].c};border-color:${REGIONS[m.r].c}55">🗺️ ${REGIONS[m.r].n}・第 ${m.step} 步</button>`)(mapInfo())}${season()?`<span class="chip" style="color:var(--gold);border-color:#5a4a18">${season()[2]} ${season()[3]}</span>`:''}${buffOn('x')||buffOn('crit')?`<span class="chip" style="color:var(--cyan)">${esc(S.buff.n)}</span>`:''}${S.chal&&S.chal.d===t&&!S.chal.paid?`<span class="chip" style="color:#e6d5b0;border-color:#5a4a30">📜 委託：${esc((QUESTS.find(x=>x.id===S.chal.q)||{}).name||'')}精英</span>`:''}${!(S.diary&&S.diary[t]&&(S.diary[t].text||'').trim())&&new Date().getHours()>=18&&!viewY?'<button class="chip" data-gotab="log" onclick="S.jday=null" style="color:#e6d5b0;border-color:#5a4a30">✎ 今天還沒寫日誌</button>':''}${(y=>y&&!viewY?`<button class="chip" data-day="y" style="color:var(--gold);border-color:#5a4a18">⏳ 昨天差 ${need(y)-doneCount(y)} 項・今天內可補登</button>`:'')(pendY())}${S.hard?'<span class="chip" style="color:var(--red);border-color:#552030">😈 硬核</span>':''}</div>
+ ${!viewY&&!isRest(D)&&dn>0?(m=>m&&m.t?`<div class="mit ${m.done?'ok':''}"><button data-mitd="1">${m.done?'✓':''}</button><span>🎯 ${esc(m.t)}</span><button id="mitEdit" class="lnk">改</button></div>`:`<div class="mit"><input id="mitIn" maxlength="40" placeholder="🎯 今天最重要的一件事？（選填，完成 +20 XP）"><button class="btn sm cy" id="mitSet">定</button></div>`)((S.log[D]||{}).mit):''}
  ${(y=>y&&!viewY&&st>0?`<p class="muted" style="font-size:12px;line-height:1.6;margin:6px 0 0">昨天還沒結算：今天補登到 ${need(y)} 項就算通關。沒補的話明天結算，${streakBefore(y)>=FRZ_MIN&&(S.frz||0)>0?'會自動用 1 個護符保住連續':streakBefore(y)>=FRZ_MIN?'連續會歸零（沒有護符了）':'連續會歸零（連續不到 3 天，護符先留著不用）'}。</p>`:'')(pendY())}
  ${dn<=0?`<p class="quote" style="color:var(--gold)">新手村暖身週：任務照做、XP 照拿，不算連續和主線。週一正式 DAY 1</p>`:`<button class="petline" data-pet="1"><span class="petmini">${petSvg(52)}</span><span class="bubble">${esc((h=>h>=1&&h<4)(new Date().getHours())?npcLine():petLine()||npcLine())}</span></button>`}</div>`+(viewY?'':encCard());
  const pp=pendingPen();
@@ -1865,7 +1885,7 @@ function vToday0(){const t=today(),y=addDays(t,-1),D=viewY?y:t,dn=diff(S.start,t
   if(q.type==='screen'){const v=L.scr,over=v!=null&&!d;return`<div class="q ${d?'done':''}"><button class="box" data-q="${q.id}" style="${over?'border-color:var(--red);color:var(--red)':''}">${d?'✓':over?'✕':''}</button><button class="nm" data-info="q:${q.id}"><span class="qn">📱 ${esc(q.name)}</span><span class="cntw">${v!=null?`<b style="color:${over?'var(--red)':'var(--cyan)'}">${fmtMin(v)}</b><span class="muted">/ 目標 ${fmtMin(q.goal)}</span>`:`<span class="muted">目標 ${fmtMin(q.goal)} 內</span>`}</span></button>${tag(q.stat)}<span class="xp">${d?(d.crit?'⚡':'')+'+'+d.xp:'+'+q.xp+'↑'}</span></div>`}
   const lb=d&&d.lv!=null&&q.lv?`<span class="lvb" style="color:${ELV[d.lv][2]};border-color:${ELV[d.lv][2]}66">${ELV[d.lv][0]}・${q.amt&&d.amt?d.amt+' '+(q.unit||'分鐘'):esc(q.lv[d.lv])}</span>`:'';
   return`<div class="q ${d?'done':''}"><button class="box" data-q="${q.id}">${d?'✓':''}</button><button class="nm" data-info="q:${q.id}"><span class="qn">${esc(q.name)}</span>${lb}</button>${tag(q.stat)}<span class="xp">${d?(d.crit?'⚡':'')+'+'+d.xp:(q.lv?'+'+Math.round(q.xp*.5)+'~':'+')+(q.lv?Math.round(q.xp*1.6):q.xp)}</span></div>`};
- h+=isRest(D)?'<div class="restb"><div style="font-size:40px">🏖️</div><b>週末休息日</b><p class="muted">沒有必做任務，連續天數不會斷。<br>做了什麼想記的，寫在下面的「週末回報」。'+(isFightDay()&&!viewY?'<br>⚔️ 本週 Boss 在戰鬥頁等你。':'')+'</p></div>':'';
+ h+=isRest(D)?'<div class="restb"><div style="font-size:40px">'+(offDay(D)?'🏝️':'🏖️')+'</div><b>'+(offDay(D)?'請假日':'週末休息日')+'</b><p class="muted">沒有必做任務，連續天數不會斷。<br>做了什麼想記的，寫在下面的「週末回報」或日記，都算回報。'+(isFightDay()&&!viewY?'<br>⚔️ 本週 Boss 在戰鬥頁等你。':'')+'</p></div>':'';
  h+=act.length?Object.keys(STATS).map(k=>{const g=act.filter(q=>q.stat===k);if(!g.length)return'';const n=g.filter(q=>L.done[q.id]).length;return`<div class="slot" style="color:${STATS[k].c}">${STAT_IC[k]} ${STATS[k].n}<span>${n}/${g.length}</span></div>`+g.map(row).join('').replace(new RegExp(tag(k).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'),'')}).join(''):'<p class="muted">今天沒有排任務 😴</p>';
  h+='</div>';
  if(!viewY)h+=todayTodos(t);
@@ -1993,6 +2013,8 @@ const srow=(ic,t,v,a,warn)=>`<button class="srow" ${a}><span class="si">${ic}</s
 const stog=(ic,t,on,id,sub)=>`<div class="srow"><span class="si">${ic}</span><span class="st">${t}${sub?`<small>${sub}</small>`:''}</span><button class="tog c ${on?'on':''}" id="${id}"></button></div>`;
 const sback=t=>`<button class="sback" data-sp="">‹ 設定</button><div class="sh">${t}</div>`;
 function vSet(){const ps=pushState(),bd=bkDays(),up=S.syncOk?new Date(S.syncOk).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'';
+ if(setPg==='off'){const t=today(),m=t.slice(0,7),ds=[];for(let i=-14;i<=21;i++){const d=addDays(t,i),w=parse(d).getDay();if(w&&w<6&&diff(S.start,d)>=0)ds.push(d)}
+  return sback('🏝️ 請假')+`<div class="panel"><p class="muted" style="margin:0 0 10px;font-size:12px;line-height:1.7">考試週、生病、出遠門這類走不開的日子，記成請假日：當天沒有必做任務，不算斷連續、寵物不扣羈絆、Boss 不加懶惰護盾。前兩週的日子也能補請。<br>每月最多 ${OFF_MAX} 天・本月已用 ${offUsed(m)} 天</p><div class="offg">${ds.map(d=>`<button class="${offDay(d)?'on':''} ${d===t?'now':''}" data-off="${d}"><small>週${WD[parse(d).getDay()]}</small>${+d.slice(5,7)}/${+d.slice(8)}</button>`).join('')}</div></div>`}
  if(setPg==='push')return sback('🔔 通知')+pushPanel();
  if(setPg==='ai')return sback('📜 系統戰報')+aiPanel();
  if(setPg==='sound')return sback('🔊 音效與震動')+`<div class="panel slist">${stog('🔊','音效',S.sound,'tSnd')}${stog('🔔','靜音模式也播',S.loud,'tLoud','關掉的話，手機切靜音就沒聲音')}${stog('📳','震動',S.haptic!==false,'tHap','iPhone 要 iOS 18 以上')}</div><button class="btn" id="fxTest" style="width:100%">測試音效和震動</button>`;
@@ -2009,6 +2031,7 @@ function vSet(){const ps=pushState(),bd=bkDays(),up=S.syncOk?new Date(S.syncOk).
  ${srow('⏰','計時通知',S.ghTok?'已設定':'未設定','id="tSet"',!S.ghTok)}
  ${srow('📜','系統戰報',S.aiOn&&S.ghTok?(S.syncErr?'上傳失敗':up?'已上傳 '+up:'已開啟'):'未開啟','data-sp="ai"',!(S.aiOn&&S.ghTok)||!!S.syncErr)}</div>
  <div class="panel slist"><div class="sg">遊戲</div>
+ ${srow('🏝️','請假（考試、生病）',offUsed(today().slice(0,7))?`本月 ${offUsed(today().slice(0,7))} 天`:'','data-sp="off"')}
  ${stog('😈','硬核模式',S.hard,'tHard','沒通關扣 50G＋懲罰任務')}
  <div class="srow"><span class="si">🌙</span><span class="st">一天從幾點開始<small>凌晨勾的任務算前一天</small></span><select id="dayStart" style="width:84px">${[0,2,3,4,5,6].map(x=>`<option value="${x}" ${S.dayStart===x?'selected':''}>${pad(x)}:00</option>`).join('')}</select></div>
  ${srow('🔊','音效與震動',S.sound?(S.haptic!==false?'開':'只有音效'):'關','data-sp="sound"')}
@@ -2023,7 +2046,7 @@ let jDraft='',xDraft='';
 function render(){const se=season();document.body.classList.toggle('snow',!!(se&&se[5]==='snow'));header();$('#view').innerHTML=VIEWS[tab]();if(tab==='log')bindBook();if(tab==='set')photoBundle().then(b=>{window.__pb=b}).catch(()=>{});brkTick();const ta=$('#jtxt');if(ta){ta.value=jDraft;ta.oninput=()=>{jDraft=ta.value}}const xt=$('#xtxt');if(xt){xt.value=xDraft;xt.oninput=()=>{xDraft=xt.value}}tick()}
 
 /* ---------- 事件 ---------- */
-$('#view').addEventListener('click',e=>{const el=e.target.closest('[data-fopen],[data-sp],[data-rep],[data-stab],[data-tt],[data-todo],[data-tdel],[data-mon],[data-item],[data-pet],[data-gomap],[data-bt],[data-region],[data-salv],[data-poke],[data-ver],[data-enc],[data-title],[data-dnav],[data-ph],[data-dgo],[data-gotab],[data-jt],[data-jedit],[data-fstep],[data-fcat],[data-spell],[data-xdel],[data-mood],[data-jf],[data-jdel],[data-info],[data-q],[data-side],[data-day],[data-shift],[data-pen],[data-focus],[data-gear],[data-eq],[data-skill],button[id]');if(!el||el.disabled)return;const d=el.dataset;
+$('#view').addEventListener('click',e=>{const el=e.target.closest('[data-off],[data-mitd],[data-fopen],[data-sp],[data-rep],[data-stab],[data-tt],[data-todo],[data-tdel],[data-mon],[data-item],[data-pet],[data-gomap],[data-bt],[data-region],[data-salv],[data-poke],[data-ver],[data-enc],[data-title],[data-dnav],[data-ph],[data-dgo],[data-gotab],[data-jt],[data-jedit],[data-fstep],[data-fcat],[data-spell],[data-xdel],[data-mood],[data-jf],[data-jdel],[data-info],[data-q],[data-side],[data-day],[data-shift],[data-pen],[data-focus],[data-gear],[data-eq],[data-skill],button[id]');if(!el||el.disabled)return;const d=el.dataset;
  const D=viewY?addDays(today(),-1):today();
  if(d.sp!=null){setPg=d.sp;window.scrollTo(0,0);return render()}
  if(d.rep!=null){const r=(S.reports||[])[+d.rep];return r&&modal(repHtml(r),[['關閉','btn pri']])}
@@ -2065,12 +2088,16 @@ $('#view').addEventListener('click',e=>{const el=e.target.closest('[data-fopen],
  if(d.eq){const g=gearById(d.eq);if(!g||!S.gear.own.includes(d.eq))return;S.gear.eq[g.slot]=d.eq;sfx('tap');return after()}
  if(d.skill)return buySkill(d.skill);
  if(d.pen){const p=S.penalties.find(x=>x.id===d.pen);return modal(`<h2>[懲罰任務]</h2><div class="bigt">${esc(p.text)}</div><p class="muted">誠實點，真的做完了？</p>`,[['還沒','btn'],['做完了','btn red',()=>{p.done=true;jlog('✅',`完成懲罰任務：${p.text}`);toast('<b>[系統]</b> 懲罰解除，商店開放');after()}]])}
+ if(d.off){if(setOff(d.off,!offDay(d.off))){save();bossInfo()}return render()}
+ if(d.mitd){const L=dayLog(today());if(!L.mit)return;L.mit.done=!L.mit.done;const s=L.mit.done?1:-1;S.xp=Math.max(0,S.xp+20*s);S.gold=Math.max(0,S.gold+10*s);if(L.mit.done){sfx('done');toast('<b>[最重要的一件事]</b> 完成 +20 XP +10G')}save();pushStatus&&pushStatus();return render()}
  if(d.fopen!=null){S.focusOpen=d.fopen==='1';save();return render()}
  if(d.fcat){S.fcat=d.fcat;save();document.querySelectorAll('[data-fcat]').forEach(b=>b.classList.toggle('on',b.dataset.fcat===S.fcat));return fUpd()}
  if(d.fstep){S.fmin=Math.max(5,Math.min(180,(S.fmin||25)+(+d.fstep)));save();return fUpd()}
  if(d.focus){const fc=S.fcat||'study',mn=d.focus==='go'?(S.fmin||25):+d.focus;if(S.brk){S.brk=null;timerCancel()}S.timer={end:Date.now()+mn*6e4,min:mn,cat:fc};save();timerPush('focus',S.timer.end,mn,fc);toast(`<b>[專注討伐]</b> 開始 ${fmtF(S.timer.min)}`);return render()}
  switch(el.id){
 
+  case'mitSet':{const v=($('#mitIn').value||'').trim();if(!v)return;dayLog(today()).mit={t:v,done:false};save();pushStatus&&pushStatus();return render()}
+  case'mitEdit':{const L=dayLog(today());if(L.mit&&L.mit.done){S.xp=Math.max(0,S.xp-20);S.gold=Math.max(0,S.gold-10)}delete L.mit;save();return render()}
   case'xJudge':return openExtra(D,($('#xtxt').value||'').trim());
   case'dcal':return openCal();
   case'pOn':return pushEnable();
@@ -2144,7 +2171,7 @@ if(S.bossKills===undefined)S.bossKills=0;S.chap=S.chap||{};if(S.boss.week&&S.cha
 {const ON=['怠惰之王','無限滑動獸','拖延巨像','宵夜惡龍','熬夜幽靈','藉口魔偶','沙發吸血鬼'],MN=['墮夢君主','藍屏巨蛇','明日巨像','暴食炎龍','不眠亡靈','千面傀儡師','沙發伯爵'];
  for(const k in S.chap){const v=S.chap[k];if(typeof v==='string'){let i=ON.indexOf(v);if(i<0)i=MN.indexOf(v);if(i<0)i=BOSS.findIndex(b=>b.n===v);S.chap[k]=i<0?null:i}}
  if(!S.jnameFix){(S.journal||[]).forEach(e=>{if(e.type==='user')return;[ON,MN].forEach(L=>L.forEach((n,i)=>{e.text=e.text.split(n).join(BOSS[i].n)}))});S.jnameFix=1}}
-dun();migrateDiary();petInit();pruneLootKeys();frzRefund();closeDays();bossInfo();checkAch();save();render();updBadge();
+dun();migrateDiary();petInit();pruneLootKeys();frzRefund();closeDays();bossInfo();offOffer();checkAch();save();render();updBadge();
 try{if('serviceWorker'in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 function boot(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  {const h=new Date().getHours();if(h>=1&&h<4&&S.seen){const f=setEgg('owl');setTimeout(()=>{fxSound('alarm');haptic(3);notice('🦉','[系統] 偵測到熬夜',`現在 ${new Date().getHours()} 點了。睡覺也是任務。<br>${f?'（隱藏成就「夜貓子」解鎖……但這不是好事）<br>':''}${S.pet&&S.pet.sp?esc(petName())+'已經睡著了，':''}放下手機，明天再戰。`,'red')},2500);checkAch()}
