@@ -1039,9 +1039,28 @@ function espLast(){let b='';for(const d in S.log||{}){const L=S.log[d];if(L&&L.d
 // 桌面小工具用的公開狀態：只有數字和任務名稱，不含日記、心情、戒菸、最重要的一件事
 const W_HIDE=['nosmoke'];
 const WSHORT={med:'冥想',woop:'今天的一件事',esp:'西文',study:'讀書',train:'身體修練',screen:'娛樂螢幕',nophone:'上床不滑手機',water:'喝水',review:'睡前復盤',weekly:'每週回顧'};
-function wStatus(){const t=today(),day=d=>{const a=actives(d).filter(q=>!W_HIDE.includes(q.id)),L=S.log[d]||{};return{d,rest:isRest(d),need:need(d),total:actives(d).length,done:doneCount(d),left:a.filter(q=>!(L.done&&L.done[q.id])).map(q=>[WSHORT[q.id]||q.name,(STATS[q.stat]||{}).n||''])}};
+/* 桌面小工具打勾：小工具把今天勾了哪些送到 ntfy.sh 這個頻道，app 打開時讀回來補記。
+   train（要記活動）和 screen（要填分鐘）不能從小工具勾，標成 'app'。 */
+const W_TOPIC='reset-kai-4cf995f57946c683895f',W_APP=['train','screen'];
+function wStatus(){const t=today(),day=d=>{const a=actives(d).filter(q=>!W_HIDE.includes(q.id)),L=S.log[d]||{};return{d,rest:isRest(d),need:need(d),total:actives(d).length,done:doneCount(d),left:a.filter(q=>!(L.done&&L.done[q.id])).map(q=>[WSHORT[q.id]||q.name,(STATS[q.stat]||{}).n||'',q.id,W_APP.includes(q.id)||q.type==='screen'?'app':''])}};
  const w=[];for(let i=0;i<7;i++)w.push(day(addDays(t,i)));const y=addDays(t,-1);
- return JSON.stringify({v:1,today:t,streak:streak(),best:S.best||0,cleared:cleared(t),ymiss:!!pendY(),ymissN:pendY()?need(y)-doneCount(y):0,lv:lvInfo(S.xp).lv,days:w})}
+ return JSON.stringify({v:1,at:Date.now(),today:t,streak:streak(),best:S.best||0,cleared:cleared(t),ymiss:!!pendY(),ymissN:pendY()?need(y)-doneCount(y):0,lv:lvInfo(S.xp).lv,days:w})}
+var wBusy=false;
+async function wInbox(){if(wBusy||!S.seen)return;wBusy=true;
+ try{const r=await fetch(`https://ntfy.sh/${W_TOPIC}/json?poll=1&since=${S.wIn||'12h'}`,{cache:'no-store'});if(!r.ok)return;
+  const ms=(await r.text()).split('\n').map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(m=>m&&m.event==='message'&&m.time>(S.wInT||0));if(!ms.length)return;
+  S.wIn=ms[ms.length-1].id;S.wInT=ms[ms.length-1].time;
+  const t=today(),by={};ms.forEach(m=>{try{const o=JSON.parse(m.message);if(o&&(o.d===t||o.d===fmt(new Date())))by.x=o}catch(e){}});
+  const o=by.x,on=[],off=[];
+  if(o&&!isRest(t)){const act=actives(t);
+   for(const id of o.on||[]){const q=QUESTS.find(x=>x.id===id),L=dayLog(t);if(!q||W_APP.includes(id)||q.type==='screen'||!act.some(a=>a.id===id)||L.done[id])continue;
+    const was=cleared(t);let rw;if(q.lv){rw=reward(t,id+'L0',Math.round(q.xp*ELV[0][1]),q.stat,'quest');rw.lv=0;rw.amt=q.amt?q.amt[0]:1}else{rw=reward(t,id,q.xp,q.stat,'quest');L.cnt[id]=Math.max(1,+q.target||1)}
+    rw.w=1;L.done[id]=rw;settle(t,was);on.push(q)}
+   for(const id of o.off||[]){const L=dayLog(t),d=L.done[id];if(!d||!d.w)continue;const was=cleared(t);undo(d);delete L.done[id];L.cnt[id]=0;settle(t,was);off.push(id)}}
+  if(!on.length&&!off.length)return save();
+  if(on.length){jlog('📱','小工具打勾：'+on.map(q=>WSHORT[q.id]||q.name).join('、'));toast(`<b>小工具打勾 ${on.length} 項已記錄</b>　有分級的先記迷你，點任務可以升級`)}
+  after();S.syncT=0;setTimeout(()=>aiSync().catch(()=>{}),1500)}
+ catch(e){}finally{wBusy=false}}
 const wSig=()=>{try{const o=JSON.parse(wStatus());return JSON.stringify([o.today,o.streak,o.cleared,o.ymissN,o.days[0].done,o.days[0].left])}catch(e){return''}};
 async function aiSync(force){if(!S.ghTok||!S.aiOn)return;if(!force&&S.syncT&&Date.now()-S.syncT<3*36e5)return;S.syncT=Date.now();
  try{let blob='';for(const n of[45,30,21,14]){blob=await seal(aiData(n));if(blob.length<60000)break}
@@ -1221,7 +1240,7 @@ function diaryInput(d,v){const p=dpage(d);p.text=v;p.upd=Date.now();clearTimeout
  const st=$('#dsave');if(st)st.textContent='儲存中…';
  dTimer=setTimeout(()=>{diaryWords(d,v);save();const s2=$('#dsave');if(s2)s2.textContent='✓ 已自動儲存 '+hm(Date.now());
   if(d===today()&&S.jxp!==d&&v.trim().length>=10){S.jxp=d;addSt('SPI',SW.SPI);gain(10,0);save();header();toast('<b>[日記]</b> 今天第一頁 +10 XP　心靈 ↑')}},700)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(dTimer);save();if(S.aiOn&&S.ghTok&&(!S.syncOk||Date.now()-S.syncOk>36e5||espLast()!==(S.espSent||'')||(wSig()!==(S.wSent||'')&&Date.now()-S.syncOk>6e4))){S.syncT=0;aiSync().catch(()=>{})}}else if(S.seen)setTimeout(aiPull,2500)});window.addEventListener('pagehide',()=>save());
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(dTimer);save();if(S.aiOn&&S.ghTok&&(!S.syncOk||Date.now()-S.syncOk>36e5||espLast()!==(S.espSent||'')||(wSig()!==(S.wSent||'')&&Date.now()-S.syncOk>6e4))){S.syncT=0;aiSync().catch(()=>{})}}else if(S.seen){setTimeout(aiPull,2500);setTimeout(wInbox,800)}});window.addEventListener('pagehide',()=>save());
 function growTA(ta){ta.style.height='auto';ta.style.height=Math.max(180,ta.scrollHeight+2)+'px'}
 function earliestDay(){let e=S.start;for(const d in S.diary||{})if(d<e)e=d;(S.journal||[]).forEach(x=>{if(x.d<e)e=x.d});return addDays(e,-1)<e?e:e}
 function dayAdventure(d){const L=S.log[d],act=actives(d),done=L&&L.done?act.filter(q=>L.done[q.id]).length:0,fm=(L&&L.focus||[]).reduce((a,f)=>a+(f.min||0),0);
@@ -2169,7 +2188,7 @@ function boot(){try{navigator.storage&&navigator.storage.persist&&navigator.stor
  {const h=new Date().getHours();if(h>=1&&h<4&&S.seen){const f=setEgg('owl');setTimeout(()=>{fxSound('alarm');haptic(3);notice('🦉','[系統] 偵測到熬夜',`現在 ${new Date().getHours()} 點了。睡覺也是任務。<br>${f?'（隱藏成就「夜貓子」解鎖……但這不是好事）<br>':''}${S.pet&&S.pet.sp?esc(petName())+'已經睡著了，':''}放下手機，明天再戰。`,'red')},2500);checkAch()}
   const se=season();if(se&&S.seen&&S.seasonSeen!==today()){S.seasonSeen=today();if(setEgg('season'))checkAch();jlog(se[2],`${se[3]}開始！${se[4]}`);setTimeout(()=>notice(se[2],`${se[3]}開始了`,se[4],'gold'),3000);save()}}
 if(S.pendingMsg){const h=S.pendingMsg;S.pendingMsg=null;save();sfx('bad');modal(h,[['可惡','btn red',()=>{if(!checkLogin(askScreen))askScreen()}]]);return}
- if(!checkLogin(()=>{askScreen()}))askScreen();setTimeout(()=>{if(!$('#modal').classList.contains('on'))askBackup()},1500);setTimeout(()=>{petCheck();mapCheck();lgCheck();save();render()},1000);setTimeout(()=>{aiSync().catch(()=>{});aiPull();chainKick();remindSync()},4000)}
+ if(!checkLogin(()=>{askScreen()}))askScreen();setTimeout(()=>{if(!$('#modal').classList.contains('on'))askBackup()},1500);setTimeout(()=>{petCheck();mapCheck();lgCheck();save();render()},1000);setTimeout(wInbox,1200);setTimeout(()=>{aiSync().catch(()=>{});aiPull();chainKick();remindSync()},4000)}
 if(!S.seen)modal(`<h2>[系統] 玩家覺醒</h2><div style="text-align:center">${avatarSvg(220)}</div><div class="bigt" style="text-align:center">歡迎來到 RESET</div><p class="muted" style="line-height:1.7">這是 100 天的冒險。第一週是新手村暖身週，下個週一正式開始。<br>每天完成 75% 任務＝通關。錯過一天不會斷，連續兩天才會。狀態差就做迷你版，也算。<br>任務給你 XP 和金幣；專注討伐打小怪；週末用整週累積的蓄力打 Boss。<br>通關 3 天會孵出夥伴，Lv.3 可以轉職。<br>有上班的日子記得切「有班」。</p>`,[['開始','btn pri',()=>{S.seen=1;save();boot()}]]);
 else boot();
 
